@@ -1805,6 +1805,7 @@ internal fun BrowserScreen(
                         },
                         onOpenFavorites = onOpenFavorites,
                         onReorderFavorite = controller::reorderFavorite,
+                        onEditWallpaper = { openProfileWallpaperEditor(controller.activeProfileId, ProfileWallpaperTarget.NewTab) },
                         blankTabModeProgress = blankTabModeProgress,
                         blankTabModeRevealOrigin = blankTabModeRevealOrigin,
                         onRetry = controller::retryFailedPage,

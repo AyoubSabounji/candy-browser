@@ -15,6 +15,11 @@ import android.view.ViewTreeObserver
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
@@ -51,16 +56,27 @@ private class BrowserChromeBlurView(context: Context) : BlurView(context) {
     private var traceBlurEnabled = true
     private var opticsWidth = 0
     private var opticsHeight = 0
+    private var opticsRadius = Float.NaN
+    private var appliedCornerRadius = 0f
+    private var appliedOverlayColor: Int? = null
+    private var opticsEnabled = false
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (Build.VERSION.SDK_INT >= 33 && w > 0 && h > 0 && (w != opticsWidth || h != opticsHeight)) {
-            opticsWidth = w
-            opticsHeight = h
-            if (context.getSystemService(PowerManager::class.java)?.isPowerSaveMode != true) {
-                runCatching { FocusGlassOptics.apply(this, w, h) }
-            }
-        }
+        refreshOptics()
+    }
+
+    private fun refreshOptics() {
+        if (Build.VERSION.SDK_INT < 33 || width <= 0 || height <= 0) return
+        val enabled = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode != true
+        if (width == opticsWidth && height == opticsHeight && opticsRadius == appliedCornerRadius && opticsEnabled == enabled) return
+        opticsWidth = width
+        opticsHeight = height
+        opticsRadius = appliedCornerRadius
+        opticsEnabled = enabled
+        if (enabled) runCatching { FocusGlassOptics.apply(this, width, height, appliedCornerRadius) }
+            .onFailure { setRenderEffect(null) }
+        else setRenderEffect(null)
     }
     // The library listener updates geometry before drawing; this marker observes the same phase,
     // not the duration of its private listener. Controller snapshot/effect work is in draw below.
@@ -131,7 +147,12 @@ private class BrowserChromeBlurView(context: Context) : BlurView(context) {
                 setBlurRadius(blurRadiusPx)
                 appliedBlurRadiusPx = blurRadiusPx
             }
-            setOverlayColor(overlayColor)
+            if (appliedOverlayColor != overlayColor) {
+                setOverlayColor(overlayColor)
+                appliedOverlayColor = overlayColor
+            }
+            appliedCornerRadius = cornerRadiusPx
+            refreshOptics()
         }
     }
 }
@@ -158,9 +179,19 @@ internal object AndroidCandyChromeSurfaceRenderer : CandyChromeSurfaceRenderer {
         val blurCornerRadiusPx = with(LocalDensity.current) { blurCornerRadius.toPx() }
         val isGlass = tokens.treatment == CandyChromeTreatment.Backdrop
         val darkGlass = tokens.contentColor.luminance() > 0.5f
+        val reflection = remember { mutableStateOf(Offset.Unspecified) }
+        val reflectionModifier = if (isGlass) Modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val touch = event.changes.firstOrNull { it.pressed }
+                    reflection.value = touch?.position ?: Offset.Unspecified
+                }
+            }
+        } else Modifier
         val edgeLight = Color.White.copy(alpha = if (darkGlass) 0.36f else 0.78f)
         val edgeShade = Color.Black.copy(alpha = if (darkGlass) 0.34f else 0.15f)
-        val adaptiveColor = if (isGlass && drawsBackdropBlur) containerColor.copy(alpha = containerColor.alpha.coerceIn(0.18f, 0.72f)) else containerColor
+        val adaptiveColor = if (isGlass && drawsBackdropBlur) containerColor.copy(alpha = containerColor.alpha.coerceIn(if (darkGlass) 0.30f else 0.22f, 0.76f)) else containerColor
         Surface(
             modifier = modifier,
             shape = shape,
@@ -169,7 +200,7 @@ internal object AndroidCandyChromeSurfaceRenderer : CandyChromeSurfaceRenderer {
             tonalElevation = tokens.tonalElevation,
             shadowElevation = tokens.shadowElevation,
         ) {
-            Box {
+            Box(modifier = reflectionModifier) {
                 if (drawsBackdropBlur) {
                     key(blurTarget) {
                         AndroidView(
@@ -217,7 +248,15 @@ internal object AndroidCandyChromeSurfaceRenderer : CandyChromeSurfaceRenderer {
                     Box(
                         modifier = Modifier.matchParentSize().clip(shape)
                             .background(Brush.verticalGradient(listOf(edgeLight.copy(alpha = 0.13f), Color.Transparent, edgeShade.copy(alpha = 0.07f))))
-                            .border(androidx.compose.ui.unit.Dp(0.8f), Brush.linearGradient(listOf(edgeLight, edgeLight.copy(alpha = 0.16f), edgeShade, edgeLight.copy(alpha = 0.42f))), shape),
+                            .border(androidx.compose.ui.unit.Dp(0.8f), Brush.linearGradient(listOf(edgeLight, edgeLight.copy(alpha = 0.16f), edgeShade, edgeLight.copy(alpha = 0.42f))), shape)
+                            .drawWithContent {
+                                drawContent()
+                                val point = reflection.value
+                                if (point.x.isFinite() && point.y.isFinite() && size.minDimension > 0f) {
+                                    val radius = size.minDimension * 1.35f
+                                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = if (darkGlass) 0.20f else 0.34f), Color.Transparent), center = point, radius = radius), radius = radius, center = point)
+                                }
+                            },
                     )
                 }
                 Box(

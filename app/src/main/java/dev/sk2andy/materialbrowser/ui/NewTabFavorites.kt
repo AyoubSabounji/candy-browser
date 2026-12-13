@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -119,19 +120,22 @@ internal object NewTabFavoritesTestTags {
     fun folder(id: String): String = "new_tab_folder_$id"
 }
 
+internal val LocalFocusShortcutColumns = compositionLocalOf { 4 }
+internal val LocalFocusShortcutSize = compositionLocalOf { 36 }
+
 internal object NewTabFavoriteGridRules {
     const val COLUMN_COUNT = 4
     const val MAX_VISIBLE_ROWS = 5
     const val CELL_HEIGHT_DP = 84
     const val VERTICAL_CONTENT_PADDING_DP = 12
 
-    fun rowCount(itemCount: Int): Int =
-        (itemCount.coerceAtLeast(0) + COLUMN_COUNT - 1) / COLUMN_COUNT
+    fun rowCount(itemCount: Int, columns: Int = COLUMN_COUNT): Int =
+        (itemCount.coerceAtLeast(0) + columns - 1) / columns
 
-    fun containerHeightDp(itemCount: Int, hasUpNavigation: Boolean = false): Int {
-        val visibleRows = rowCount(itemCount + if (hasUpNavigation) 1 else 0)
+    fun containerHeightDp(itemCount: Int, hasUpNavigation: Boolean = false, columns: Int = COLUMN_COUNT, cellHeight: Int = CELL_HEIGHT_DP): Int {
+        val visibleRows = rowCount(itemCount + if (hasUpNavigation) 1 else 0, columns)
             .coerceAtMost(MAX_VISIBLE_ROWS)
-        return visibleRows * CELL_HEIGHT_DP + VERTICAL_CONTENT_PADDING_DP * 2
+        return visibleRows * cellHeight + VERTICAL_CONTENT_PADDING_DP * 2
     }
 }
 
@@ -262,9 +266,9 @@ internal fun NewTabFavoriteGrid(
     val shapeMorphs = rememberNewTabFavoriteMorphs()
     val shapeClock: NewTabFavoriteShapeClock? = null
     LazyVerticalGrid(
-        columns = GridCells.Fixed(NewTabFavoriteGridRules.COLUMN_COUNT),
+        columns = GridCells.Fixed(LocalFocusShortcutColumns.current),
         modifier = modifier
-            .height(NewTabFavoriteGridRules.containerHeightDp(favorites.size).dp)
+            .height(NewTabFavoriteGridRules.containerHeightDp(favorites.size, columns = LocalFocusShortcutColumns.current, cellHeight = LocalFocusShortcutSize.current + 48).dp)
             .testTag(NewTabFavoritesTestTags.Container),
         contentPadding = PaddingValues(
             horizontal = 16.dp,
@@ -344,12 +348,14 @@ private fun NewTabFavoriteLibraryGrid(
             },
         ) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(NewTabFavoriteGridRules.COLUMN_COUNT),
+                columns = GridCells.Fixed(LocalFocusShortcutColumns.current),
                 modifier = Modifier
                     .height(
                         NewTabFavoriteGridRules.containerHeightDp(
                             itemCount = displayed.size,
                             hasUpNavigation = displayedFolderId != null,
+                            columns = LocalFocusShortcutColumns.current,
+                            cellHeight = LocalFocusShortcutSize.current + 48,
                         ).dp,
                     )
                     .testTag(NewTabFavoritesTestTags.Container),
@@ -635,7 +641,7 @@ private fun FavoriteShortcut(
         onClick = { onClick(favorite, centerInWindow, shapeMotion.currentState()) },
         enabled = enabled,
         modifier = Modifier
-            .height(NewTabFavoriteGridRules.CELL_HEIGHT_DP.dp)
+            .height((LocalFocusShortcutSize.current + 48).dp)
             .testTag(NewTabFavoritesTestTags.favorite(favorite.url))
             .then(modifier),
         shape = RoundedCornerShape(18.dp),
@@ -653,7 +659,7 @@ private fun FavoriteShortcut(
                     favorite = favorite,
                     favicon = favicon,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(LocalFocusShortcutSize.current.dp)
                         .onGloballyPositioned { coordinates ->
                             val center = coordinates.boundsInWindow().center
                             centerInWindow = center
@@ -686,7 +692,7 @@ private fun NewTabFolderUpShortcut(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.height(NewTabFavoriteGridRules.CELL_HEIGHT_DP.dp),
+        modifier = Modifier.height((LocalFocusShortcutSize.current + 48).dp),
         shape = RoundedCornerShape(18.dp),
         color = Color.Transparent,
     ) {
@@ -694,7 +700,7 @@ private fun NewTabFolderUpShortcut(
             Icon(
                 painter = painterResource(R.drawable.ic_folder_arrow_up),
                 contentDescription = stringResource(R.string.favorites_parent),
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(LocalFocusShortcutSize.current.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -716,7 +722,7 @@ private fun NewTabFolderShortcut(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
-            .height(NewTabFavoriteGridRules.CELL_HEIGHT_DP.dp)
+            .height((LocalFocusShortcutSize.current + 48).dp)
             .testTag(NewTabFavoritesTestTags.folder(folder.id))
             .then(modifier),
         shape = RoundedCornerShape(18.dp),
@@ -733,7 +739,7 @@ private fun NewTabFolderShortcut(
                 favicons = favicons,
                 folderIcons = folderIcons,
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(LocalFocusShortcutSize.current.dp)
                     .onGloballyPositioned { coordinates ->
                         onIconPositioned(coordinates.boundsInWindow().center)
                     },

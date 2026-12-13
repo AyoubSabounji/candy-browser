@@ -42,6 +42,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,11 +95,20 @@ internal fun NewTabPage(
     mostVisited: List<FavoriteEntry> = emptyList(),
     visitedIcons: Map<String, Bitmap> = emptyMap(),
     profileId: String = "default",
+    onEditWallpaper: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val homePreferences = remember(context) { context.getSharedPreferences("focus_home", android.content.Context.MODE_PRIVATE) }
     var homeMode by remember(profileId) { mutableStateOf(homePreferences.getInt("mode_" + profileId, 0)) }
+    var columns by remember(profileId) { mutableStateOf(homePreferences.getInt("columns_" + profileId, 4).coerceIn(3, 5)) }
+    var shortcutSize by remember(profileId) { mutableStateOf(homePreferences.getInt("size_" + profileId, 36).coerceIn(28, 44)) }
+    var customizationVisible by remember { mutableStateOf(false) }
+    var imageRevision by remember(profileId) { mutableStateOf(0) }
+    val imageUrls = if (incognito || !interactive) emptyList() else (favorites + mostVisited).map { it.url }.distinct()
+    val customIcons by produceState<Map<String, Bitmap>>(emptyMap(), profileId, imageUrls, imageRevision) {
+        value = withContext(Dispatchers.IO) { FocusHomeIcons.read(context, profileId, imageUrls) }
+    }
     val showVisited = interactive && homeMode == 1
     val hideSites = interactive && homeMode == 2
     val blankTabColors = BlankTabColorRules.resolve(colors)
@@ -246,12 +259,9 @@ internal fun NewTabPage(
                                     Spacer(Modifier.weight(1f))
                                     if (interactive) TextButton(
                                         enabled = contentEnabled,
-                                        onClick = {
-                                            homeMode = (homeMode + 1) % 3
-                                            homePreferences.edit().putInt("mode_" + profileId, homeMode).apply()
-                                        },
+                                        onClick = { customizationVisible = true },
                                         contentPadding = PaddingValues(horizontal = 4.dp),
-                                    ) { Text(if (showVisited) "Hide" else if (hideSites) "Favorites" else "Visited") }
+                                    ) { Text("Customize") }
                                     IconButton(
                                         onClick = onOpenFavorites,
                                         enabled = contentEnabled,
@@ -275,10 +285,11 @@ internal fun NewTabPage(
                                         )
                                     }
                                 }
-                                if (!hideSites) NewTabFavoriteGrid(
+                                if (!hideSites) CompositionLocalProvider(LocalFocusShortcutColumns provides columns, LocalFocusShortcutSize provides shortcutSize) {
+                                NewTabFavoriteGrid(
                                     favorites = if (showVisited) mostVisited else favorites,
                                     library = if (showVisited) null else favoriteLibrary,
-                                    favicons = if (showVisited) visitedIcons else favicons,
+                                    favicons = (if (showVisited) visitedIcons else favicons) + customIcons,
                                     folderIcons = folderIcons,
                                     enabled = contentEnabled,
                                     animateShapes = interactive && favoriteLaunchAnimationEnabled,
@@ -301,12 +312,21 @@ internal fun NewTabPage(
                                     },
                                     onReorderFavorite = if (showVisited) { _, _ -> } else onReorderFavorite,
                                 )
+                                }
                             }
                         }
                     }
                 }
             }
         }
+        if (customizationVisible && !incognito && interactive) FocusHomeCustomization(
+            mode = homeMode, columns = columns, iconSize = shortcutSize, profile = profileId, favorites = favorites,
+            onMode = { homeMode = it; homePreferences.edit().putInt("mode_" + profileId, it).apply() },
+            onColumns = { columns = it; homePreferences.edit().putInt("columns_" + profileId, it).apply() },
+            onSize = { shortcutSize = it; homePreferences.edit().putInt("size_" + profileId, it).apply() },
+            onIconsChanged = { imageRevision++ }, onWallpaper = onEditWallpaper,
+            onDismiss = { customizationVisible = false },
+        )
         if (addFavoriteVisible && !incognito && interactive) {
             AddFavoriteDialog(
                 onDismiss = { addFavoriteVisible = false },
@@ -316,7 +336,7 @@ internal fun NewTabPage(
         launchRequest?.let { request ->
             NewTabFavoriteLaunchOverlay(
                 request = request,
-                favicon = favicons[request.favorite.url],
+                favicon = customIcons[request.favorite.url] ?: favicons[request.favorite.url] ?: visitedIcons[request.favorite.url],
                 animationSpeed = favoriteAnimationSpeed,
                 rootOriginInWindow = rootOriginInWindow,
                 targetCenterInWindow = heroCenterInWindow,

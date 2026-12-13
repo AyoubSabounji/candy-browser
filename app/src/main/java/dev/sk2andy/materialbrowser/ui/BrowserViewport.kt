@@ -117,6 +117,9 @@ import dev.sk2andy.materialbrowser.data.FavoriteLibrary
 import dev.sk2andy.materialbrowser.ui.theme.browserChromeSurfaceTokens
 import eightbitlab.com.blurview.BlurTarget
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -393,6 +396,7 @@ internal fun BrowserViewport(
     onRetry: () -> Boolean,
     onBlurTargetAttached: (BlurTarget) -> Unit,
     onBlurTargetReleased: (BlurTarget) -> Unit,
+    onEditWallpaper: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val focusContext = LocalContext.current
@@ -643,6 +647,20 @@ internal fun BrowserViewport(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 key(selectedTab.id) {
+                    val snapshot = if (selectedTab.isIncognito) emptyList() else controller.history.toList()
+                    val profile = controller.activeProfileId
+                    val recentSites by produceState<List<FavoriteEntry>>(emptyList(), snapshot, profile, selectedTab.isIncognito) {
+                        value = withContext(Dispatchers.Default) {
+                            snapshot.asSequence().filter { it.profileId == profile }
+                                .mapNotNull { entry ->
+                                    val uri = runCatching { java.net.URI(entry.url) }.getOrNull()
+                                    val host = uri?.host?.lowercase(java.util.Locale.ROOT)?.removePrefix("www.")
+                                    if (host == null || uri.scheme !in listOf("http", "https") || dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(focusContext, entry.url)) null else host to entry
+                                }.groupBy({ it.first }, { it.second }).values
+                                .sortedWith(compareByDescending<List<dev.sk2andy.materialbrowser.data.HistoryEntry>> { it.size }.thenByDescending { it.maxOf { visit -> visit.lastVisitedAt } })
+                                .take(20).map { visits -> val last = visits.maxByOrNull { it.lastVisitedAt }!!; FavoriteEntry(last.url, last.title, last.lastVisitedAt) }
+                        }
+                    }
                     NewTabPage(
                         contentBottomInset = with(LocalDensity.current) {
                             val chromeTopPx = bottomBarTopPx.floatValue
@@ -656,24 +674,13 @@ internal fun BrowserViewport(
                         favoriteLibrary = controller.favoriteLibrary,
                         favicons = controller.favoriteFavicons,
                         folderIcons = controller.favoriteFolderIcons,
-                        mostVisited = if (selectedTab.isIncognito) emptyList() else remember(controller.history.toList(), controller.activeProfileId) {
-                            controller.history.asSequence()
-                                .filter { it.profileId == controller.activeProfileId }
-                                .filter { !dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(focusContext, it.url) }
-                                .groupBy { runCatching { java.net.URI(it.url).host?.lowercase()?.removePrefix("www.") }.getOrNull() }
-                                .filterKeys { it != null }
-                                .values.sortedWith(compareByDescending<List<dev.sk2andy.materialbrowser.data.HistoryEntry>> { it.size }
-                                    .thenByDescending { visits -> visits.maxOf { it.lastVisitedAt } })
-                                .take(12).map { visits ->
-                                    val last = visits.maxByOrNull { it.lastVisitedAt }!!
-                                    FavoriteEntry(last.url, last.title, last.lastVisitedAt)
-                                }
-                        },
+                        mostVisited = recentSites,
                         visitedIcons = controller.favoriteFavicons + controller.tabs.mapNotNull { tab ->
                             if (tab.isIncognito || tab.profileId != controller.activeProfileId) null
                             else controller.favicons[tab.id]?.let { tab.url to it }
                         }.toMap(),
                         profileId = controller.activeProfileId,
+                        onEditWallpaper = onEditWallpaper,
                         incognito = selectedTab.isIncognito,
                         modeProgress = blankTabModeProgress,
                         revealOriginInRoot = blankTabModeRevealOrigin,
