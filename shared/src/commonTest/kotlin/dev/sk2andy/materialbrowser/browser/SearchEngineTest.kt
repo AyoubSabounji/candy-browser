@@ -14,7 +14,7 @@ class SearchEngineTest {
         SearchEngine.entries.forEach { engine ->
             assertEquals(engine, SearchEngine.fromStableId(engine.stableId))
         }
-        assertEquals(SearchEngine.Google, SearchEngine.fromStableId("unknown"))
+        assertEquals(SearchEngine.DuckDuckGo, SearchEngine.fromStableId("unknown"))
     }
 
     @Test

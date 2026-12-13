@@ -1305,6 +1305,7 @@ private class SystemWebViewBrowserEngineSession(
     private fun browserClient() = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (closed) return true
+            if (dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(request.url.toString())) return true
             if (!request.isForMainFrame) return false
             val url = request.url.toString()
             if (initialPopupNavigationPending && url != "about:blank") {
@@ -1330,6 +1331,9 @@ private class SystemWebViewBrowserEngineSession(
             val requestState = requestPrivacyState
             val policy = requestState.policy
             val url = request.url.toString()
+            if (dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(url)) {
+                return WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            }
             if (request.isForMainFrame) return null
             if (request.url.host in policy.compatibilityRequestHosts) {
                 privacyEventSink.onEvent(

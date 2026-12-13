@@ -93,12 +93,12 @@ enum class SearchEngine(
 
     companion object {
         fun fromStableId(stableId: String?): SearchEngine =
-            entries.firstOrNull { it.stableId == stableId } ?: Google
+            entries.firstOrNull { it.stableId == stableId } ?: DuckDuckGo
     }
 }
 
 data class SearchSettings(
-    val searchEngine: SearchEngine = SearchEngine.Google,
+    val searchEngine: SearchEngine = SearchEngine.DuckDuckGo,
     val searxngInstanceUrl: String = "",
 )
 

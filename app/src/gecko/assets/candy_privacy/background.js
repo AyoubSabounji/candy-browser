@@ -774,6 +774,12 @@ function observeMainFrameRequest(details, policy, token) {
 }
 
 browser.webRequest.onBeforeRequest.addListener((details) => {
+  // Focus rules apply before any configurable session privacy policy.
+  const focusDomains = ["youtube.com","youtu.be","youtube-nocookie.com","googlevideo.com","ytimg.com","facebook.com","fb.com","fb.watch","facebook.net","fbcdn.net","tradingview.com","chess.com"];
+  try {
+    const host = new URL(details.url).hostname.toLowerCase().replace(/\.+$/, "");
+    if (focusDomains.some(domain => host === domain || host.endsWith("." + domain))) return { cancel: true };
+  } catch (_) { /* Existing policy handles invalid URLs. */ }
   // Service Worker requests have no tab. Never borrow a session's privacy policy.
   if (details.tabId === -1) return {};
   const token = tokenByTab.get(details.tabId);
