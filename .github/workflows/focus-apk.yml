@@ -3,8 +3,13 @@ on:
   push:
     branches: [focus]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish stable release (requires permanent key)
+        type: boolean
+        default: false
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,7 +40,10 @@ jobs:
           ks="$RUNNER_TEMP/focus-signing.jks"
           if [[ -n "$FOCUS_KEYSTORE" && -n "$FOCUS_STORE_PASSWORD" && -n "$FOCUS_KEY_PASSWORD" && -n "$FOCUS_KEY_ALIAS" ]]; then
             printf '%s' "$FOCUS_KEYSTORE" | base64 --decode > "$ks"
+            echo "FOCUS_STABLE_SIGNING=true" >> "$GITHUB_ENV"
           else
+            echo "FOCUS_STABLE_SIGNING=false" >> "$GITHUB_ENV"
+            if [[ "${{ inputs.publish }}" == "true" ]]; then echo "::error::Permanent signing secrets required for publishing"; exit 1; fi
             echo "::warning::Persistent signing secrets missing. This APK is signed with a temporary key and cannot be installed as an update to another key."
             FOCUS_STORE_PASSWORD="$(openssl rand -hex 24)"
             FOCUS_KEY_PASSWORD="$FOCUS_STORE_PASSWORD"
@@ -53,10 +61,26 @@ jobs:
       - name: Assemble optimized arm64 APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --max-workers=2 -Pcandy.releaseAbi=arm64-v8a -Pcandy.compressNativeLibs=true -Pcandy.localReleaseApplicationIdSuffix=.focus "-Pcandy.localReleaseAppLabel=Candy Browser" -Pcandy.versionName=4.0 -Pcandy.versionCode="$GITHUB_RUN_NUMBER" assembleFullLocalRelease
+          ./gradlew --no-daemon --max-workers=2 -Pcandy.releaseAbi=arm64-v8a -Pcandy.compressNativeLibs=true -Pcandy.localReleaseApplicationIdSuffix=.focus "-Pcandy.localReleaseAppLabel=Candy Browser" -Pcandy.focusStableSigning="$FOCUS_STABLE_SIGNING" -Pcandy.versionName=4.0 -Pcandy.versionCode="$GITHUB_RUN_NUMBER" assembleFullLocalRelease
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Candy-Focus-arm64
           path: app/build/outputs/apk/full/localRelease/*.apk
           if-no-files-found: error
+      - name: Verify release APK and report size
+        shell: bash
+        run: |
+          apk="$(find app/build/outputs/apk/full/localRelease -name '*.apk' -print -quit)"
+          test -n "$apk"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs "$apk"
+          stat -c '%s bytes' "$apk"
+          sha256sum "$apk"
+      - name: Publish stable release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && env.FOCUS_STABLE_SIGNING == 'true' && github.ref_name == 'focus' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="$(find app/build/outputs/apk/full/localRelease -name '*.apk' -print -quit)"
+          cp "$apk" CandyFocus-v4.0-arm64-v8a-release.apk
+          gh release create v4.0 CandyFocus-v4.0-arm64-v8a-release.apk --target "$GITHUB_SHA" --title "Candy Focus 4.0" --notes-file release-notes/4.0.md

@@ -12,6 +12,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import dev.sk2andy.materialbrowser.update.FocusUpdateInstaller
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
@@ -35,11 +39,13 @@ internal fun AppUpdatePrompt(
     var availableUpdateFileName by rememberSaveable { mutableStateOf<String?>(null) }
     var dismissed by rememberSaveable { mutableStateOf(false) }
     val updateChecker = remember { GitHubAppUpdateChecker() }
-    val downloadManager = remember { BrowserDownloadManager(context) }
+    val scope = rememberCoroutineScope()
+    var downloading by remember { mutableStateOf(false) }
+    var availableChecksum by rememberSaveable { mutableStateOf("") }
     val availableUpdate = availableUpdateVersion?.let { version ->
         val url = availableUpdateUrl ?: return@let null
         val fileName = availableUpdateFileName ?: return@let null
-        AvailableAppUpdate(version, url, fileName)
+        AvailableAppUpdate(version, url, fileName, availableChecksum)
     }
 
     LaunchedEffect(updateCheckCompleted) {
@@ -57,6 +63,7 @@ internal fun AppUpdatePrompt(
                 availableUpdateVersion = update.versionName
                 availableUpdateUrl = update.downloadUrl
                 availableUpdateFileName = update.fileName
+                availableChecksum = update.sha256
             }
         }
         updateCheckCompleted = true
@@ -69,31 +76,25 @@ internal fun AppUpdatePrompt(
             onOpenReleaseNotes = {
                 if (onOpenReleaseNotes(availableUpdate.releaseNotesUrl)) dismissed = true
             },
+            downloadEnabled = !downloading,
             onDownload = {
-                val result = downloadManager.enqueue(
-                    BrowserDownloadRequest(
-                        url = availableUpdate.downloadUrl,
-                        fileName = availableUpdate.fileName,
-                        mimeType = AvailableAppUpdate.APK_MIME_TYPE,
-                    ),
-                )
-                Toast.makeText(
-                    context,
-                    when (result) {
-                        is DownloadActionResult.Enqueued -> context.getString(
-                            R.string.toast_download_started,
-                            result.fileName,
-                        )
-                        is DownloadActionResult.HandedOff -> context.getString(
-                            R.string.toast_download_handed_off,
-                            result.appName,
-                        )
-                        is DownloadActionResult.Failed -> result.message
-                    },
-                    Toast.LENGTH_SHORT,
-                ).show()
-                if (result is DownloadActionResult.Enqueued) dismissed = true
+                if (!downloading) {
+                    downloading = true
+                    scope.launch {
+                        try {
+                            Toast.makeText(context, "Downloading and verifying update", Toast.LENGTH_SHORT).show()
+                            val file = FocusUpdateInstaller.download(context, availableUpdate)
+                            FocusUpdateInstaller.install(context, file)
+                            dismissed = true
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Toast.makeText(context, error.message ?: "Update verification failed", Toast.LENGTH_LONG).show()
+                        } finally { downloading = false }
+                    }
+                }
             },
+
         )
     }
 }
@@ -104,6 +105,7 @@ internal fun AppUpdateDialog(
     onDismiss: () -> Unit,
     onDownload: () -> Unit,
     onOpenReleaseNotes: () -> Unit,
+    downloadEnabled: Boolean = true,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -122,7 +124,7 @@ internal fun AppUpdateDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDownload) {
+            Button(onClick = onDownload, enabled = downloadEnabled) {
                 Text(stringResource(R.string.action_download_update))
             }
         },

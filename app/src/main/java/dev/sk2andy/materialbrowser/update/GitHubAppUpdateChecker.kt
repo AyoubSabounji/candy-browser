@@ -114,26 +114,28 @@ internal class GitHubAppUpdateChecker {
             var name = ""
             var contentType = ""
             var downloadUrl = ""
+            var digest = ""
             reader.beginObject()
             while (reader.hasNext()) {
                 when (reader.nextName()) {
                     "name" -> name = reader.nextString()
                     "content_type" -> contentType = reader.nextString()
                     "browser_download_url" -> downloadUrl = reader.nextString()
+                    "digest" -> if (reader.peek() == android.util.JsonToken.NULL) reader.nextNull() else digest = reader.nextString()
                     else -> reader.skipValue()
                 }
             }
             reader.endObject()
-            if (size < MAX_ASSETS) add(GitHubReleaseAsset(name, contentType, downloadUrl))
+            if (size < MAX_ASSETS) add(GitHubReleaseAsset(name, contentType, downloadUrl, digest))
         }
         reader.endArray()
     }
 
     private companion object {
         const val LATEST_RELEASE_URL =
-            "https://api.github.com/repos/sk2andy/candy-browser/releases/latest"
+            "https://api.github.com/repos/AyoubSabounji/candy-browser/releases/latest"
         const val RELEASES_URL =
-            "https://api.github.com/repos/sk2andy/candy-browser/releases?per_page=20"
+            "https://api.github.com/repos/AyoubSabounji/candy-browser/releases?per_page=20"
         const val RELEASES_PER_PAGE = 20
         const val MAX_RELEASE_PAGES = 3
         const val GITHUB_API_VERSION = "2026-03-10"

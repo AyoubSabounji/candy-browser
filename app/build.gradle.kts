@@ -328,7 +328,7 @@ android {
             applicationIdSuffix = localReleaseApplicationIdSuffix.get()
             versionNameSuffix = "-local"
             manifestPlaceholders["appLabel"] = localReleaseAppLabel.get()
-            buildConfigField("boolean", "ENABLE_GITHUB_UPDATES", "false")
+            buildConfigField("boolean", "ENABLE_GITHUB_UPDATES", providers.gradleProperty("candy.focusStableSigning").orElse("false").get())
             matchingFallbacks += listOf("release")
         }
 

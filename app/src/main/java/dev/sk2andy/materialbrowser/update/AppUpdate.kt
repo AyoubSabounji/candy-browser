@@ -9,9 +9,10 @@ data class AvailableAppUpdate(
     val versionName: String,
     val downloadUrl: String,
     val fileName: String,
+    val sha256: String = "",
 ) {
     val releaseNotesUrl: String
-        get() = "https://github.com/sk2andy/candy-browser/releases/tag/v$versionName"
+        get() = "https://github.com/AyoubSabounji/candy-browser/releases/tag/v$versionName"
 
     companion object {
         const val APK_MIME_TYPE = "application/vnd.android.package-archive"
@@ -29,6 +30,7 @@ internal data class GitHubReleaseAsset(
     val name: String,
     val contentType: String,
     val downloadUrl: String,
+    val digest: String = "",
 )
 
 internal enum class AppReleaseChannel(
@@ -89,7 +91,7 @@ internal object AppUpdateRules {
         when (track) {
             AppUpdateTrack.Stable -> {
                 if (release.prerelease || nightlyBuildNumber(release.tagName) != null) return null
-                val currentVersion = AppVersion.parse(currentVersionName) ?: return null
+                val currentVersion = AppVersion.parse(currentVersionName.removeSuffix("-local")) ?: return null
                 val releaseVersion = AppVersion.parse(release.tagName) ?: return null
                 if (releaseVersion <= currentVersion) return null
             }
@@ -104,9 +106,9 @@ internal object AppUpdateRules {
         val normalizedTag = release.tagName.removePrefix("v")
         val expectedFileNames = buildList {
             if (channel == AppReleaseChannel.Standard && "arm64-v8a" in supportedAbis) {
-                add("CandyBrowser-v$normalizedTag-arm64-v8a-release.apk")
+                add("CandyFocus-v$normalizedTag-arm64-v8a-release.apk")
             }
-            add("CandyBrowser-v$normalizedTag-${channel.assetSuffix}.apk")
+            add("CandyFocus-v$normalizedTag-${channel.assetSuffix}.apk")
         }
         val asset = selectExpectedAsset(
             assets = release.assets,
@@ -118,6 +120,7 @@ internal object AppUpdateRules {
             versionName = normalizedTag,
             downloadUrl = asset.downloadUrl,
             fileName = asset.name,
+            sha256 = asset.digest.removePrefix("sha256:"),
         )
     }
 
@@ -131,7 +134,8 @@ internal object AppUpdateRules {
             if (namedAssets.isEmpty()) continue
             if (namedAssets.size != 1) return null
             val asset = namedAssets.single()
-            if (asset.contentType != AvailableAppUpdate.APK_MIME_TYPE) return null
+            if (asset.contentType != AvailableAppUpdate.APK_MIME_TYPE && asset.contentType != "application/octet-stream") return null
+            if (!asset.digest.matches(Regex("sha256:[0-9a-fA-F]{64}"))) return null
             if (!isExpectedDownloadUrl(asset.downloadUrl, versionName, expectedFileName)) return null
             return asset
         }
@@ -152,7 +156,7 @@ internal object AppUpdateRules {
             uri.rawPath == "${RELEASE_DOWNLOAD_PATH}v$versionName/$fileName"
     }.getOrDefault(false)
 
-    private const val RELEASE_DOWNLOAD_PATH = "/sk2andy/candy-browser/releases/download/"
+    private const val RELEASE_DOWNLOAD_PATH = "/AyoubSabounji/candy-browser/releases/download/"
 
     private val nightlyVersionPattern = Regex("^v?\\d+\\.\\d+(?:\\.\\d+)?-nightly\\.(\\d{12})$")
     private val nightlyTimestampFormat = DateTimeFormatter.ofPattern("uuuuMMddHHmm")

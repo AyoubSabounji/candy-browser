@@ -219,6 +219,9 @@
             android:enabled="${performanceDiagnosticsEnabled}"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <provider android:name=".update.FocusUpdateFileProvider" android:authorities="${applicationId}.focusupdates" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/focus_update_paths" />
+        </provider>
         <activity
             android:name=".RssFeedsActivity"
             android:exported="false" />
