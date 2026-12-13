@@ -244,10 +244,14 @@ internal fun NewTabPage(
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Spacer(Modifier.weight(1f))
-                                    if (interactive) TextButton(onClick = {
-                                        homeMode = (homeMode + 1) % 3
-                                        homePreferences.edit().putInt("mode_" + profileId, homeMode).apply()
-                                    }) { Text(if (showVisited) "Hide" else if (hideSites) "Favorites" else "Visited") }
+                                    if (interactive) TextButton(
+                                        enabled = contentEnabled,
+                                        onClick = {
+                                            homeMode = (homeMode + 1) % 3
+                                            homePreferences.edit().putInt("mode_" + profileId, homeMode).apply()
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 4.dp),
+                                    ) { Text(if (showVisited) "Hide" else if (hideSites) "Favorites" else "Visited") }
                                     IconButton(
                                         onClick = onOpenFavorites,
                                         enabled = contentEnabled,

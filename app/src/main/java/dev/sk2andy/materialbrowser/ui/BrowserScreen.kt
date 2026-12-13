@@ -492,7 +492,6 @@ internal fun BrowserScreen(
     val feedRepository = remember(controller.activeProfileId, selectedTab.isIncognito) {
         FeedRepository.get(context, controller.activeProfileId, selectedTab.isIncognito)
     }
-    val feedState by feedRepository.state.collectAsState()
     LaunchedEffect(feedRepository, feedsEntry) { if (feedsEntry != null) feedRepository.load() }
     val accessibilityManager = remember(context) {
         context.getSystemService(AccessibilityManager::class.java)

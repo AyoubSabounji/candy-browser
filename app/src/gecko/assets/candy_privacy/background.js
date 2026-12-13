@@ -847,10 +847,20 @@ browser.webRequest.onBeforeRequest.addListener((details) => {
 browser.webRequest.onBeforeSendHeaders.addListener((details) => {
   const token = tokenByTab.get(details.tabId);
   const policy = token && policiesByToken.get(token);
-  if (!policy) return {};
-  return {
-    requestHeaders: CandyPrivacySignals.requestHeaders(details.requestHeaders, policy),
-  };
+  let headers = policy ? CandyPrivacySignals.requestHeaders(details.requestHeaders, policy) : (details.requestHeaders || []);
+  let brave = false;
+  try {
+    const host = new URL(details.url).hostname.toLowerCase();
+    brave = host === "search.brave.com" || host === "safe.search.brave.com";
+  } catch (_) {}
+  if (brave) {
+    const cookie = headers.find(h => h.name.toLowerCase() === "cookie");
+    const values = (cookie?.value || "").split(";").map(v => v.trim()).filter(v => v && !/^safesearch\s*=/i.test(v));
+    values.push("safesearch=strict");
+    headers = headers.filter(h => h.name.toLowerCase() !== "cookie");
+    headers.push({name: "Cookie", value: values.join("; ")});
+  }
+  return policy || brave ? { requestHeaders: headers } : {};
 }, { urls: ["http://*/*", "https://*/*"] }, ["blocking", "requestHeaders"]);
 
 browser.webRequest.onHeadersReceived.addListener((details) => {

@@ -395,6 +395,7 @@ internal fun BrowserViewport(
     onBlurTargetReleased: (BlurTarget) -> Unit,
 ) {
     val density = LocalDensity.current
+    val focusContext = LocalContext.current
     var attachedEngineView by remember(selectedTab.id) { mutableStateOf<View?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnHandoffExpired by rememberUpdatedState(onHandoffExpired)
@@ -658,7 +659,7 @@ internal fun BrowserViewport(
                         mostVisited = if (selectedTab.isIncognito) emptyList() else remember(controller.history.toList(), controller.activeProfileId) {
                             controller.history.asSequence()
                                 .filter { it.profileId == controller.activeProfileId }
-                                .filter { !dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(context, it.url) }
+                                .filter { !dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(focusContext, it.url) }
                                 .groupBy { runCatching { java.net.URI(it.url).host?.lowercase()?.removePrefix("www.") }.getOrNull() }
                                 .filterKeys { it != null }
                                 .values.sortedWith(compareByDescending<List<dev.sk2andy.materialbrowser.data.HistoryEntry>> { it.size }

@@ -5,10 +5,10 @@ import org.junit.Test
 
 class BrowserMemorySettingsTest {
     @Test
-    fun `defaults unload idle tabs after three minutes and retain no extra background tab`() {
+    fun `defaults unload idle tabs after two minutes and retain no extra background tab`() {
         val settings = BrowserMemorySettings()
 
-        assertEquals(3, settings.foregroundTabIdleTimeoutMinutes)
+        assertEquals(2, settings.foregroundTabIdleTimeoutMinutes)
         assertEquals(0, settings.backgroundWarmTabCount)
         assertEquals(5, settings.historyCacheLifetimeMinutes)
     }

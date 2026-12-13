@@ -2,8 +2,6 @@ package dev.sk2andy.materialbrowser.ui
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.RenderEffect
-import android.graphics.RuntimeShader
 import android.os.Build
 import android.os.PowerManager
 import androidx.compose.foundation.background
