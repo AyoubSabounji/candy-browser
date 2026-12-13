@@ -493,7 +493,7 @@ internal fun BrowserScreen(
         FeedRepository.get(context, controller.activeProfileId, selectedTab.isIncognito)
     }
     val feedState by feedRepository.state.collectAsState()
-    LaunchedEffect(feedRepository) { feedRepository.load() }
+    LaunchedEffect(feedRepository, feedsEntry) { if (feedsEntry != null) feedRepository.load() }
     val accessibilityManager = remember(context) {
         context.getSystemService(AccessibilityManager::class.java)
     }
@@ -1945,17 +1945,11 @@ internal fun BrowserScreen(
             onOpenFavorites = onOpenFavorites,
             onOpenDownloads = onOpenDownloads,
             onOpenHistory = onOpenHistory,
-            onOpenRssFeeds = if (selectedTab.isIncognito) null else {
-                { onOpenRssFeeds(selectedTab.url, selectedTab.isIncognito) }
-            },
-            onOpenFeeds = if (selectedTab.isIncognito) null else {
-                { openFeedCollection(FeedsEntry()) }
-            },
-            onOpenLibrary = if (selectedTab.isIncognito) null else {
-                { openFeedCollection(FeedsEntry(libraryOnly = true)) }
-            },
-            onDiscoverFeeds = { openFeedCollection(FeedsEntry(openCatalog = true)) },
-            unreadFeedCount = feedState.unreadCount,
+            onOpenRssFeeds = null,
+            onOpenFeeds = null,
+            onOpenLibrary = null,
+            onDiscoverFeeds = null,
+            unreadFeedCount = 0,
             onSettings = {
                 settingsDestination = SettingsDestination.Home
                 settingsVisible = true

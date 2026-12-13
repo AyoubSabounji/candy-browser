@@ -39,6 +39,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,8 +88,16 @@ internal fun NewTabPage(
     favoritesAlpha: () -> Float = { 1f },
     explicitSafeDrawingPadding: PaddingValues? = null,
     contentBottomInset: Dp = 0.dp,
+    mostVisited: List<FavoriteEntry> = emptyList(),
+    visitedIcons: Map<String, Bitmap> = emptyMap(),
+    profileId: String = "default",
 ) {
     val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val homePreferences = remember(context) { context.getSharedPreferences("focus_home", android.content.Context.MODE_PRIVATE) }
+    var homeMode by remember(profileId) { mutableStateOf(homePreferences.getInt("mode_" + profileId, 0)) }
+    val showVisited = interactive && homeMode == 1
+    val hideSites = interactive && homeMode == 2
     val blankTabColors = BlankTabColorRules.resolve(colors)
     val profileWallpaper = LocalProfileWallpaper.current.takeUnless { incognito }
     val boundedProgress = BlankTabModeMorphRules.bounded(modeProgress)
@@ -228,12 +238,16 @@ internal fun NewTabPage(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.favorites_title),
+                                        text = if (showVisited) "Most visited" else if (hideSites) "Shortcuts hidden" else stringResource(R.string.favorites_title),
                                         color = colors.onSurfaceVariant,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Spacer(Modifier.weight(1f))
+                                    if (interactive) TextButton(onClick = {
+                                        homeMode = (homeMode + 1) % 3
+                                        homePreferences.edit().putInt("mode_" + profileId, homeMode).apply()
+                                    }) { Text(if (showVisited) "Hide" else if (hideSites) "Favorites" else "Visited") }
                                     IconButton(
                                         onClick = onOpenFavorites,
                                         enabled = contentEnabled,
@@ -247,7 +261,7 @@ internal fun NewTabPage(
                                     }
                                     IconButton(
                                         onClick = { addFavoriteVisible = true },
-                                        enabled = contentEnabled,
+                                        enabled = contentEnabled && !showVisited && !hideSites,
                                         modifier = Modifier.testTag(NewTabFavoritesTestTags.Add),
                                     ) {
                                         Icon(
@@ -257,10 +271,10 @@ internal fun NewTabPage(
                                         )
                                     }
                                 }
-                                NewTabFavoriteGrid(
-                                    favorites = favorites,
-                                    library = favoriteLibrary,
-                                    favicons = favicons,
+                                if (!hideSites) NewTabFavoriteGrid(
+                                    favorites = if (showVisited) mostVisited else favorites,
+                                    library = if (showVisited) null else favoriteLibrary,
+                                    favicons = if (showVisited) visitedIcons else favicons,
                                     folderIcons = folderIcons,
                                     enabled = contentEnabled,
                                     animateShapes = interactive && favoriteLaunchAnimationEnabled,
@@ -281,7 +295,7 @@ internal fun NewTabPage(
                                             )
                                         }
                                     },
-                                    onReorderFavorite = onReorderFavorite,
+                                    onReorderFavorite = if (showVisited) { _, _ -> } else onReorderFavorite,
                                 )
                             }
                         }

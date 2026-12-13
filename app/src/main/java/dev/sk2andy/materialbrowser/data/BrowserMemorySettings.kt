@@ -21,7 +21,7 @@ data class BrowserMemorySettings(
     )
 
     companion object {
-        const val DEFAULT_FOREGROUND_TAB_IDLE_TIMEOUT_MINUTES = 3
+        const val DEFAULT_FOREGROUND_TAB_IDLE_TIMEOUT_MINUTES = 2
         const val MIN_FOREGROUND_TAB_IDLE_TIMEOUT_MINUTES = 1
         const val MAX_FOREGROUND_TAB_IDLE_TIMEOUT_MINUTES = 60
         const val DEFAULT_BACKGROUND_WARM_TAB_COUNT = 0

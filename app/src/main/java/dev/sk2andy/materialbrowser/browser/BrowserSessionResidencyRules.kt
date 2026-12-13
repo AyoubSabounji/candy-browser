@@ -1,7 +1,7 @@
 package dev.sk2andy.materialbrowser.browser
 
 internal object BrowserSessionResidencyRules {
-    const val DEFAULT_LIMIT = 10
+    const val DEFAULT_LIMIT = 4
     const val MIN_LIMIT = 1
     const val MAX_LIMIT = 20
 

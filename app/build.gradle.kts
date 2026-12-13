@@ -324,6 +324,7 @@ android {
 
         create("localRelease") {
             initWith(getByName("release"))
+            isShrinkResources = true
             applicationIdSuffix = localReleaseApplicationIdSuffix.get()
             versionNameSuffix = "-local"
             manifestPlaceholders["appLabel"] = localReleaseAppLabel.get()

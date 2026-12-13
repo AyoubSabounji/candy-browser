@@ -48,14 +48,26 @@ internal object FocusSitePolicy {
     fun safeSearchUrl(url: String): String {
         val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return url
         val hostname = host(url) ?: return url
-        if (uri.scheme !in setOf("http", "https") || !googleHost.containsMatchIn(hostname)) return url
+        if (uri.scheme !in setOf("http", "https")) return url
         val path = uri.path.orEmpty()
-        if (path !in setOf("/search", "/images", "/webhp", "/imghp") && !(path == "/" && uri.getQueryParameter("q") != null)) return url
+        val google = googleHost.containsMatchIn(hostname)
+        val duck = hostname == "duckduckgo.com" || hostname.endsWith(".duckduckgo.com")
+        val bing = hostname == "bing.com" || hostname.endsWith(".bing.com")
+        val brave = hostname == "search.brave.com" || hostname == "safe.search.brave.com"
+        val query = uri.getQueryParameter("q") != null
+        val parameter = when {
+            google && (path in setOf("/search", "/images", "/webhp", "/imghp") || path == "/" && query) -> "safe" to "active"
+            duck && query -> "kp" to "1"
+            bing && (query || path.startsWith("/images") || path.startsWith("/videos")) -> "adlt" to "strict"
+            brave && query -> "safesearch" to "strict"
+            else -> return url
+        }
         val items = uri.encodedQuery.orEmpty().split('&').filter { it.isNotEmpty() }
-        val safe = items.filter { Uri.decode(it.substringBefore('=')).equals("safe", true) }
-        if (safe.size == 1 && safe[0] == "safe=active") return url
+        val safe = items.filter { Uri.decode(it.substringBefore('=')).equals(parameter.first, true) }
+        val required = parameter.first + "=" + parameter.second
+        if (safe.size == 1 && safe[0] == required) return url
         return uri.buildUpon().encodedQuery(
-            (items.filterNot { Uri.decode(it.substringBefore('=')).equals("safe", true) } + "safe=active").joinToString("&")
+            (items.filterNot { Uri.decode(it.substringBefore('=')).equals(parameter.first, true) } + required).joinToString("&")
         ).build().toString()
     }
 

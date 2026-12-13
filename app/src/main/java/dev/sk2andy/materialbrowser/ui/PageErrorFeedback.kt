@@ -362,12 +362,33 @@ private fun OfflinePage(
     onRetry: () -> Unit,
     onGameChange: (CandyCircuitGameState) -> Unit,
 ) {
-    CandyCircuitGame(
-        isOnlineReady = state.isOnlineReady,
-        game = state.game,
-        onReload = onRetry,
-        onGameChange = onGameChange,
-    )
+    ProblemPageLayout {
+        ConnectivityGlyph(
+            isOnline = state.isOnlineReady,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(84.dp),
+        )
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = if (state.isOnlineReady) "You're back online" else "No internet connection",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = if (state.isOnlineReady) "You can continue browsing now." else "Check your Wi-Fi or mobile data and try again.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(
+            onClick = onRetry,
+            modifier = Modifier.fillMaxWidth().height(56.dp).testTag(PageErrorFeedbackTestTags.Retry),
+            shape = CircleShape,
+        ) { Text(stringResource(R.string.page_error_reload)) }
+    }
 }
 
 @Composable

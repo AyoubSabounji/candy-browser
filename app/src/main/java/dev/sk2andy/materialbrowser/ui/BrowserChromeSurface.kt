@@ -2,6 +2,14 @@ package dev.sk2andy.materialbrowser.ui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
+import android.os.Build
+import android.os.PowerManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewOutlineProvider
@@ -43,6 +51,19 @@ private data class AndroidCandyChromeBackdropSource(
 private class BrowserChromeBlurView(context: Context) : BlurView(context) {
     private var appliedBlurRadiusPx = Float.NaN
     private var traceBlurEnabled = true
+    private var opticsWidth = 0
+    private var opticsHeight = 0
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (Build.VERSION.SDK_INT >= 33 && w > 0 && h > 0 && (w != opticsWidth || h != opticsHeight)) {
+            opticsWidth = w
+            opticsHeight = h
+            if (context.getSystemService(PowerManager::class.java)?.isPowerSaveMode != true) {
+                runCatching { FocusGlassOptics.apply(this, w, h) }
+            }
+        }
+    }
     // The library listener updates geometry before drawing; this marker observes the same phase,
     // not the duration of its private listener. Controller snapshot/effect work is in draw below.
     private val tracePreDraw = ViewTreeObserver.OnPreDrawListener {
@@ -88,6 +109,7 @@ private class BrowserChromeBlurView(context: Context) : BlurView(context) {
     }
 
     fun releaseBackdrop() {
+        setRenderEffect(null)
         traceBlurEnabled = false
         reportState()
         setBlurAutoUpdate(false)
@@ -136,10 +158,15 @@ internal object AndroidCandyChromeSurfaceRenderer : CandyChromeSurfaceRenderer {
         TraceChromeBlurConfiguration(requestsBackdropBlur)
         val drawsBackdropBlur = requestsBackdropBlur && blurTarget != null
         val blurCornerRadiusPx = with(LocalDensity.current) { blurCornerRadius.toPx() }
+        val isGlass = tokens.treatment == CandyChromeTreatment.Backdrop
+        val darkGlass = tokens.contentColor.luminance() > 0.5f
+        val edgeLight = Color.White.copy(alpha = if (darkGlass) 0.36f else 0.78f)
+        val edgeShade = Color.Black.copy(alpha = if (darkGlass) 0.34f else 0.15f)
+        val adaptiveColor = if (isGlass && drawsBackdropBlur) containerColor.copy(alpha = containerColor.alpha.coerceIn(0.18f, 0.72f)) else containerColor
         Surface(
             modifier = modifier,
             shape = shape,
-            color = if (drawsBackdropBlur) Color.Transparent else containerColor,
+            color = if (drawsBackdropBlur) Color.Transparent else adaptiveColor,
             contentColor = tokens.contentColor,
             tonalElevation = tokens.tonalElevation,
             shadowElevation = tokens.shadowElevation,
@@ -171,7 +198,7 @@ internal object AndroidCandyChromeSurfaceRenderer : CandyChromeSurfaceRenderer {
                                 blurView.updateAppearance(
                                     blurRadiusPx = tokens.blurRadiusPx,
                                     cornerRadiusPx = blurCornerRadiusPx,
-                                    overlayColor = containerColor.toArgb(),
+                                    overlayColor = adaptiveColor.toArgb(),
                                 )
                             },
                             onRelease = { blurView ->
@@ -187,6 +214,13 @@ internal object AndroidCandyChromeSurfaceRenderer : CandyChromeSurfaceRenderer {
                                 .testTag(BrowserChromeSurfaceTestTags.BackdropBlur),
                         )
                     }
+                }
+                if (isGlass) {
+                    Box(
+                        modifier = Modifier.matchParentSize().clip(shape)
+                            .background(Brush.verticalGradient(listOf(edgeLight.copy(alpha = 0.13f), Color.Transparent, edgeShade.copy(alpha = 0.07f))))
+                            .border(androidx.compose.ui.unit.Dp(0.8f), Brush.linearGradient(listOf(edgeLight, edgeLight.copy(alpha = 0.16f), edgeShade, edgeLight.copy(alpha = 0.42f))), shape),
+                    )
                 }
                 Box(
                     modifier = Modifier.zIndex(1f),

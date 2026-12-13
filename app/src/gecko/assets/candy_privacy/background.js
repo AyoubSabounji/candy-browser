@@ -783,12 +783,19 @@ browser.webRequest.onBeforeRequest.addListener((details) => {
       const dot = candidate.indexOf(".");
       candidate = dot < 0 ? "" : candidate.slice(dot + 1);
     }
+    const query = url.searchParams.has("q");
+    let required = null;
     if (/(^|\.)google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(host)
-        && (["/search", "/images", "/webhp", "/imghp"].includes(url.pathname) || (url.pathname === "/" && url.searchParams.has("q")))) {
-      const values = [...url.searchParams.entries()].filter(([key]) => key.toLowerCase() === "safe");
-      if (values.length !== 1 || values[0][0] !== "safe" || values[0][1] !== "active") {
-        for (const [key] of values) url.searchParams.delete(key);
-        url.searchParams.set("safe", "active");
+        && (["/search", "/images", "/webhp", "/imghp"].includes(url.pathname) || (url.pathname === "/" && query))) required = ["safe", "active"];
+    else if ((host === "duckduckgo.com" || host.endsWith(".duckduckgo.com")) && query) required = ["kp", "1"];
+    else if ((host === "bing.com" || host.endsWith(".bing.com")) && (query || url.pathname.startsWith("/images") || url.pathname.startsWith("/videos"))) required = ["adlt", "strict"];
+    else if ((host === "search.brave.com" || host === "safe.search.brave.com") && query) required = ["safesearch", "strict"];
+    if (required) {
+      const [key, value] = required;
+      const values = [...url.searchParams.entries()].filter(([name]) => name.toLowerCase() === key);
+      if (values.length !== 1 || values[0][0] !== key || values[0][1] !== value) {
+        for (const [name] of values) url.searchParams.delete(name);
+        url.searchParams.set(key, value);
         return { redirectUrl: url.toString() };
       }
     }

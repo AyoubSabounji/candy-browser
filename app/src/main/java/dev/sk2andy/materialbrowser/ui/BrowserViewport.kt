@@ -655,6 +655,24 @@ internal fun BrowserViewport(
                         favoriteLibrary = controller.favoriteLibrary,
                         favicons = controller.favoriteFavicons,
                         folderIcons = controller.favoriteFolderIcons,
+                        mostVisited = if (selectedTab.isIncognito) emptyList() else remember(controller.history.toList(), controller.activeProfileId) {
+                            controller.history.asSequence()
+                                .filter { it.profileId == controller.activeProfileId }
+                                .filter { !dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(context, it.url) }
+                                .groupBy { runCatching { java.net.URI(it.url).host?.lowercase()?.removePrefix("www.") }.getOrNull() }
+                                .filterKeys { it != null }
+                                .values.sortedWith(compareByDescending<List<dev.sk2andy.materialbrowser.data.HistoryEntry>> { it.size }
+                                    .thenByDescending { visits -> visits.maxOf { it.lastVisitedAt } })
+                                .take(12).map { visits ->
+                                    val last = visits.maxByOrNull { it.lastVisitedAt }!!
+                                    FavoriteEntry(last.url, last.title, last.lastVisitedAt)
+                                }
+                        },
+                        visitedIcons = controller.favoriteFavicons + controller.tabs.mapNotNull { tab ->
+                            if (tab.isIncognito || tab.profileId != controller.activeProfileId) null
+                            else controller.favicons[tab.id]?.let { tab.url to it }
+                        }.toMap(),
+                        profileId = controller.activeProfileId,
                         incognito = selectedTab.isIncognito,
                         modeProgress = blankTabModeProgress,
                         revealOriginInRoot = blankTabModeRevealOrigin,

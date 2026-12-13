@@ -23,13 +23,40 @@ jobs:
         run: sdkmanager "platforms;android-37.2"
       - name: Verify bundled extensions
         run: python3 scripts/generate_gecko_default_extensions.py verify
-      - name: Assemble arm64 APK
+      - name: Configure signing
+        env:
+          FOCUS_KEYSTORE: ${{ secrets.FOCUS_KEYSTORE_BASE64 }}
+          FOCUS_STORE_PASSWORD: ${{ secrets.FOCUS_STORE_PASSWORD }}
+          FOCUS_KEY_PASSWORD: ${{ secrets.FOCUS_KEY_PASSWORD }}
+          FOCUS_KEY_ALIAS: ${{ secrets.FOCUS_KEY_ALIAS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ks="$RUNNER_TEMP/focus-signing.jks"
+          if [[ -n "$FOCUS_KEYSTORE" && -n "$FOCUS_STORE_PASSWORD" && -n "$FOCUS_KEY_PASSWORD" && -n "$FOCUS_KEY_ALIAS" ]]; then
+            printf '%s' "$FOCUS_KEYSTORE" | base64 --decode > "$ks"
+          else
+            echo "::warning::Persistent signing secrets missing. This APK is signed with a temporary key and cannot be installed as an update to another key."
+            FOCUS_STORE_PASSWORD="$(openssl rand -hex 24)"
+            FOCUS_KEY_PASSWORD="$FOCUS_STORE_PASSWORD"
+            FOCUS_KEY_ALIAS="focus"
+            echo "::add-mask::$FOCUS_STORE_PASSWORD"
+            keytool -genkeypair -noprompt -keystore "$ks" -storetype JKS -storepass "$FOCUS_STORE_PASSWORD" -keypass "$FOCUS_KEY_PASSWORD" -alias "$FOCUS_KEY_ALIAS" -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Candy Focus"
+          fi
+          chmod 600 "$ks"
+          {
+            echo "CANDY_RELEASE_KEYSTORE_PATH=$ks"
+            echo "CANDY_RELEASE_STORE_PASSWORD=$FOCUS_STORE_PASSWORD"
+            echo "CANDY_RELEASE_KEY_PASSWORD=$FOCUS_KEY_PASSWORD"
+            echo "CANDY_RELEASE_KEY_ALIAS=$FOCUS_KEY_ALIAS"
+          } >> "$GITHUB_ENV"
+      - name: Assemble optimized arm64 APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --max-workers=2 -Pcandy.releaseAbi=arm64-v8a -Pcandy.debugApplicationIdSuffix=.focus "-Pcandy.debugAppLabel=Candy Browser" assembleFullDebug
+          ./gradlew --no-daemon --max-workers=2 -Pcandy.releaseAbi=arm64-v8a -Pcandy.compressNativeLibs=true -Pcandy.localReleaseApplicationIdSuffix=.focus "-Pcandy.localReleaseAppLabel=Candy Browser" -Pcandy.versionName=3.0 -Pcandy.versionCode="$GITHUB_RUN_NUMBER" assembleFullLocalRelease
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Candy-Focus-arm64
-          path: app/build/outputs/apk/full/debug/*.apk
+          path: app/build/outputs/apk/full/localRelease/*.apk
           if-no-files-found: error
