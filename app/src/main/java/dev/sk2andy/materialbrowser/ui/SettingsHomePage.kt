@@ -58,6 +58,7 @@ internal fun SettingsHomePage(
         onOpenFirefoxExtensions = onOpenFirefoxExtensions,
         developerOptionsUnlocked = developerOptionsUnlocked,
         onUnlockDeveloperOptions = onUnlockDeveloperOptions,
+        isDestinationVisible = { it != SettingsDestination.RssFeeds },
         separateTabControls = true,
         hasAppIconSetting = true,
         separateHistoryData = true,

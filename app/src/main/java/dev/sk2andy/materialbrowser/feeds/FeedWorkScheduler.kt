@@ -34,55 +34,14 @@ object FeedWorkScheduler {
     const val DOWNLOADS = "feeds.downloads"
 
     fun update(context: Context, profileId: String, state: FeedState) {
-        val preferences = context.getSharedPreferences("feeds_notifications", Context.MODE_PRIVATE)
-        val activationKey = "$profileId.digest_since"
-        if (state.settings.digestEnabled && !preferences.contains(activationKey)) {
-            preferences.edit().putLong(activationKey, System.currentTimeMillis()).apply()
-        } else if (!state.settings.digestEnabled) {
-            preferences.edit().remove(activationKey).apply()
-        }
         val manager = WorkManager.getInstance(context)
-        val name = "feeds-refresh-$profileId"
-        val enabled =
-            state.settings.backgroundRefresh ||
-                state.settings.digestEnabled ||
-                state.sources.any { it.notificationsEnabled } ||
-                state.rules.any { it.enabled && it.action == FeedRuleAction.Notify }
-        if (!enabled) {
-            manager.cancelUniqueWork(name)
-            return
-        }
-        manager.enqueueUniquePeriodicWork(
-            name,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            PeriodicWorkRequestBuilder<FeedRefreshWorker>(1, TimeUnit.HOURS)
-                .setInputData(workDataOf(PROFILE to profileId))
-                .setConstraints(
-                    Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-                )
-                .build(),
-        )
+        manager.cancelUniqueWork("feeds-refresh-$profileId")
+        manager.cancelUniqueWork("feeds-downloads-$profileId")
+    }
+    fun enqueueDownloads(context: Context, profileId: String) {
+        WorkManager.getInstance(context).cancelUniqueWork("feeds-downloads-$profileId")
     }
 
-    fun enqueueDownloads(context: Context, profileId: String) {
-        val settings = FeedRepository.get(context, profileId).state.value.settings
-        WorkManager.getInstance(context)
-            .enqueueUniqueWork(
-                "feeds-downloads-$profileId",
-                ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<FeedRefreshWorker>()
-                    .setInputData(workDataOf(PROFILE to profileId, DOWNLOADS to true))
-                    .setConstraints(
-                        Constraints.Builder()
-                            .setRequiredNetworkType(
-                                if (settings.wifiOnly) NetworkType.UNMETERED
-                                else NetworkType.CONNECTED
-                            )
-                            .build()
-                    )
-                    .build(),
-            )
-    }
 }
 
 /** Best-effort scheduling: Android may defer delivery; no exact-alarm permission is needed. */

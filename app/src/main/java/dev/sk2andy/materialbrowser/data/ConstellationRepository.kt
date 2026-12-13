@@ -51,7 +51,7 @@ internal class ConstellationRepository private constructor(context: Context) {
         }
     }
 
-    fun isEnabled(profileId: String): Boolean = profileId in enabledProfiles
+    fun isEnabled(profileId: String): Boolean = false
     fun captureCleanupEpoch(): Long = epoch.get()
     fun addListener(listener: () -> Unit) { listeners += listener }
     fun removeListener(listener: () -> Unit) { listeners -= listener }
@@ -81,6 +81,7 @@ internal class ConstellationRepository private constructor(context: Context) {
     }
 
     fun setEnabled(profileId: String, enabled: Boolean) {
+        if (enabled) return
         if (!ConstellationStore.validProfile(profileId) || !isAccessible(profileId)) return
         if (!enabled) {
             epoch.incrementAndGet()

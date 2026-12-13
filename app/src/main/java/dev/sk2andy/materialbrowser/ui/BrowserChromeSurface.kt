@@ -252,7 +252,7 @@ internal object AndroidCandyChromeSurfaceRenderer : CandyChromeSurfaceRenderer {
                             .drawWithContent {
                                 drawContent()
                                 val point = reflection.value
-                                if (point.x.isFinite() && point.y.isFinite() && size.minDimension > 0f) {
+                                if (point != Offset.Unspecified && point.x.isFinite() && point.y.isFinite() && size.minDimension > 0f) {
                                     val radius = size.minDimension * 1.35f
                                     drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = if (darkGlass) 0.20f else 0.34f), Color.Transparent), center = point, radius = radius), radius = radius, center = point)
                                 }

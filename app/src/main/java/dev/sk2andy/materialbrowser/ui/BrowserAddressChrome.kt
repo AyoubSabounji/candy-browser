@@ -730,11 +730,8 @@ internal fun BoxScope.BrowserAddressChrome(
             onAddressEditorDismiss()
             controller.showPageAnnotations()
         },
-        canOpenConstellations = controller.canOpenConstellations,
-        onOpenConstellations = {
-            onAddressEditorDismiss()
-            controller.openConstellations()
-        },
+        canOpenConstellations = false,
+        onOpenConstellations = null,
         onSnooze = onSnooze,
         onAddSiteCapsule = onAddSiteCapsule,
         canCreateSiteWidget = canCreateSiteWidget,

@@ -741,7 +741,6 @@ configurations.configureEach {
 
 dependencies {
     implementation(project(":shared"))
-    implementation(project(":pocket-runtime"))
     implementation("com.optimaize.languagedetector:language-detector:0.6") {
         exclude(group = "com.intellij", module = "annotations")
     }
@@ -766,7 +765,6 @@ dependencies {
     implementation("com.github.Dimezis:BlurView:version-3.2.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.23.2")
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.24.3")
     implementation("com.lambdapioneer.argon2kt:argon2kt:1.6.0")
     implementation("org.mozilla.components:service-firefox-accounts:160.0")
     implementation("org.mozilla.components:browser-storage-sync:160.0")

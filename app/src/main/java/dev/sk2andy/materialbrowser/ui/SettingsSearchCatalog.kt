@@ -45,7 +45,7 @@ internal data class SettingsSearchDefinition(
 @Composable
 internal fun settingsSearchEntries(
     availability: SettingsSearchAvailability,
-): List<SettingsSearchEntry> = settingsSearchDefinitions(availability).map { definition ->
+): List<SettingsSearchEntry> = settingsSearchDefinitions(availability).filterNot { it.destination == SettingsDestination.RssFeeds || it.id.startsWith("reader_voice_") && it.id != "reader_voice_settings_title" }.map { definition ->
     SettingsSearchEntry(
         id = definition.id,
         title = stringResource(definition.titleRes),

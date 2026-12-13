@@ -38,10 +38,10 @@ internal class ReaderSpeechModelRepository(
 
     init {
         io.execute {
-            val offered = preferenceEnabled("offered")
-            val enabled = preferenceEnabled("enabled")
-            val pocket = preferenceEnabled("pocket")
-            val ready = synchronized(modelLock) { files.isReady() }
+            val offered = true
+            val enabled = false
+            val pocket = false
+            val ready = false
             main.post {
                 update(state.copy(
                     loaded = true,
@@ -59,45 +59,15 @@ internal class ReaderSpeechModelRepository(
 
     fun chooseSystemVoice() = setEnabled(false)
 
-    fun choosePocketVoice() {
-        if (!state.loaded) return
-        preferences.edit()
-            .putBoolean("offered", true)
-            .putBoolean("enabled", false)
-            .putBoolean("pocket", true)
-            .apply()
-        update(state.copy(offered = true, enabled = false, pocket = true, error = false))
-    }
+    fun choosePocketVoice() = chooseSystemVoice()
 
     fun setEnabled(enabled: Boolean) {
         if (!state.loaded) return
-        preferences.edit()
-            .putBoolean("offered", true)
-            .putBoolean("enabled", enabled)
-            .putBoolean("pocket", false)
-            .apply()
-        update(state.copy(offered = true, enabled = enabled, pocket = false, error = false))
+        preferences.edit().putBoolean("offered", true).putBoolean("enabled", false).putBoolean("pocket", false).apply()
+        update(state.copy(offered = true, enabled = false, pocket = false, ready = false, error = false))
     }
 
-    fun download() {
-        if (!state.loaded || state.busy) return
-        setEnabled(true)
-        if (state.ready) return
-        update(state.copy(busy = true, progress = 0f, error = false))
-        io.execute {
-            var previousPercent = -1
-            val ready = synchronized(modelLock) {
-                files.download { progress ->
-                    val percent = (progress.coerceIn(0f, 1f) * 100).toInt()
-                    if (percent != previousPercent) {
-                        previousPercent = percent
-                        main.post { update(state.copy(progress = percent / 100f)) }
-                    }
-                }
-            }
-            main.post { update(state.copy(ready = ready, busy = false, progress = null, error = !ready)) }
-        }
-    }
+    fun download() = chooseSystemVoice()
 
     fun delete() {
         if (!state.loaded || state.busy) return

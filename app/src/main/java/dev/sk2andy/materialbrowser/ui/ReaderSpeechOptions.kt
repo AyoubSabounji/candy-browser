@@ -112,41 +112,12 @@ internal fun ReaderSpeechChoiceDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
-                Text(stringResource(R.string.reader_voice_choice_summary))
-                ReaderSpeechModelStatus(state)
-                if (playbackFailed) {
-                    Text(
-                        stringResource(R.string.reader_voice_playback_error),
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.testTag(ReaderSpeechOptionsTestTags.PlaybackError),
-                    )
-                }
-                pocketOptions()
-                ReaderSpeechPreparationOptions(
-                    state = preparationState,
-                    onEnabledChanged = onPreparationEnabledChanged,
-                    onDownload = onPreparationDownload,
-                    onCancelDownload = onPreparationCancelDownload,
-                    onConfirmAdult = onPreparationConfirmAdult,
-                    onRefresh = onPreparationRefresh,
-                )
-                ReaderSpeechModelDetails()
+                Text("Candy Focus uses Android's built-in text-to-speech voice to keep the browser lightweight.")
+                if (playbackFailed) Text(stringResource(R.string.reader_voice_playback_error), color = MaterialTheme.colorScheme.error)
+
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = onOfflineVoice,
-                enabled = state.loaded && !state.busy,
-                modifier = Modifier.testTag(ReaderSpeechOptionsTestTags.ChooseOffline),
-            ) {
-                Text(
-                    stringResource(
-                        if (state.ready) R.string.reader_voice_use_offline
-                        else R.string.reader_voice_download
-                    )
-                )
-            }
-        },
+        confirmButton = { TextButton(onClick = onSystemVoice, enabled = state.loaded) { Text(stringResource(R.string.reader_voice_use_system)) } },
         dismissButton = {
             TextButton(
                 onClick = onSystemVoice,
@@ -178,30 +149,8 @@ internal fun ReaderSpeechSettingsPage(onBack: () -> Unit) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     SettingsPage(title = stringResource(R.string.reader_voice_settings_title), onBack = onBack) {
-        ReaderSpeechSettingsContent(
-            state = repository.state,
-            onEnabledChanged = repository::setEnabled,
-            onDownload = repository::download,
-            onDelete = repository::delete,
-        )
-        PocketSpeechOptions(
-            state = pocket.state,
-            selected = repository.state.pocket,
-            onEnabledChanged = { if (it) repository.choosePocketVoice() else repository.chooseSystemVoice() },
-            onDownload = pocket::download,
-            onCancel = pocket::cancelDownload,
-            onDelete = pocket::delete,
-            modifier = Modifier.padding(top = 24.dp),
-        )
-        ReaderSpeechPreparationOptions(
-            state = preparation.state,
-            onEnabledChanged = preparation::setEnabled,
-            onDownload = preparation::download,
-            onCancelDownload = preparation::cancelDownload,
-            onConfirmAdult = preparation::confirmAdult,
-            onRefresh = preparation::refresh,
-            modifier = Modifier.padding(top = 24.dp),
-        )
+        Text("Android system text-to-speech is used. Configure voices in Android Settings.", style = MaterialTheme.typography.bodyMedium)
+
     }
 }
 

@@ -55,36 +55,7 @@ internal class PocketSpeechModelRepository(
     fun addListener(listener: () -> Unit) { listeners += listener }
     fun removeListener(listener: () -> Unit) { listeners -= listener }
 
-    fun download(code: String) {
-        val language = catalog[code] ?: return
-        val current = state.languages[code] ?: return
-        if (!state.loaded || current.busy || current.ready) return
-        val operation = PocketSpeechDownloadCancellation()
-        operations[code] = operation
-        updateLanguage(code, current.copy(busy = true, progress = 0f, error = false))
-        io.execute {
-            var previousPercent = -1
-            val ready = synchronized(lock(code)) {
-                files(language).download(operation) { progress ->
-                    val percent = (progress.coerceIn(0f, 1f) * 100).toInt()
-                    if (percent != previousPercent) {
-                        previousPercent = percent
-                        main.post {
-                            if (operations[code] === operation && !operation.isCancelled) {
-                                updateLanguage(code, state.languages.getValue(code).copy(progress = percent / 100f))
-                            }
-                        }
-                    }
-                }
-            }
-            main.post {
-                if (operations[code] === operation) {
-                    operations.remove(code)
-                    updateLanguage(code, PocketSpeechLanguageState(ready = ready, error = !ready && !operation.isCancelled))
-                }
-            }
-        }
-    }
+    fun download(code: String) = Unit
 
     fun cancelDownload(code: String) {
         val current = state.languages[code] ?: return

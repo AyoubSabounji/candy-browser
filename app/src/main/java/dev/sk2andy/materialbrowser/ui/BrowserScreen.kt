@@ -1954,10 +1954,7 @@ internal fun BrowserScreen(
                 settingsDestination = SettingsDestination.Home
                 settingsVisible = true
             },
-            onManageWorkflows = {
-                settingsDestination = SettingsDestination.CustomWorkflows
-                settingsVisible = true
-            },
+            onManageWorkflows = null,
             onOpenMenuSettings = {
                 settingsDestination = SettingsDestination.MenuActions
                 settingsVisible = true
@@ -2293,7 +2290,7 @@ internal fun BrowserScreen(
                 }
             },
             onDestinationChanged = { settingsDestination = it },
-            onDiscoverFeeds = { openFeedCollection(FeedsEntry(openCatalog = true)) },
+            onDiscoverFeeds = {},
             onOpenPrivacyXRay = {
                 privacyXRayTabId = selectedTab.id
                 rootView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)

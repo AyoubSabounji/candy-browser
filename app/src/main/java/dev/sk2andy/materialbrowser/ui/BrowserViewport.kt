@@ -655,7 +655,7 @@ internal fun BrowserViewport(
                                 .mapNotNull { entry ->
                                     val uri = runCatching { java.net.URI(entry.url) }.getOrNull()
                                     val host = uri?.host?.lowercase(java.util.Locale.ROOT)?.removePrefix("www.")
-                                    if (host == null || uri.scheme !in listOf("http", "https") || dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(focusContext, entry.url)) null else host to entry
+                                    if (host == null || uri?.scheme !in listOf("http", "https") || dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(focusContext, entry.url)) null else host to entry
                                 }.groupBy({ it.first }, { it.second }).values
                                 .sortedWith(compareByDescending<List<dev.sk2andy.materialbrowser.data.HistoryEntry>> { it.size }.thenByDescending { it.maxOf { visit -> visit.lastVisitedAt } })
                                 .take(20).map { visits -> val last = visits.maxByOrNull { it.lastVisitedAt }!!; FavoriteEntry(last.url, last.title, last.lastVisitedAt) }
