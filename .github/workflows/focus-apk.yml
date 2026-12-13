@@ -1,0 +1,35 @@
+name: Candy Focus Android APK
+on:
+  push:
+    branches: [focus]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install required Android SDK
+        run: sdkmanager "platforms;android-37.2"
+      - name: Verify bundled extensions
+        run: python3 scripts/generate_gecko_default_extensions.py verify
+      - name: Assemble arm64 APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=2 -Pcandy.releaseAbi=arm64-v8a -Pcandy.debugApplicationIdSuffix=.focus "-Pcandy.debugAppLabel=Candy Browser" assembleFullDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Candy-Focus-arm64
+          path: app/build/outputs/apk/full/debug/*.apk
+          if-no-files-found: error
