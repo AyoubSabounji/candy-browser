@@ -15,14 +15,14 @@ class AppearanceSettingsTest {
         assertFalse(settings.forceDarkWebsites)
         assertEquals(100, settings.webContentFontSizePercent)
         assertEquals(BrowserColorPalette.Dynamic, settings.colorPalette)
-        assertEquals(BrowserSurfaceStyle.Clear, settings.surfaceStyle)
-        assertEquals(BrowserShapeStyle.Rounded, settings.shapeStyle)
+        assertEquals(BrowserSurfaceStyle.Frosted, settings.surfaceStyle)
+        assertEquals(BrowserShapeStyle.ExtraRounded, settings.shapeStyle)
         assertEquals(BrowserAddressBarStyle.Classic, settings.addressBarStyle)
         assertEquals(BrowserAddressBarColorPreset.Theme, settings.addressBarColorPreset)
         assertEquals("", settings.addressBarCustomColorHex)
-        assertEquals(40, settings.frostedTransparencyPercent)
-        assertEquals(40, settings.frostedAddressBarTransparencyPercent)
-        assertEquals(60, settings.frostedBlurPercent)
+        assertEquals(55, settings.frostedTransparencyPercent)
+        assertEquals(55, settings.frostedAddressBarTransparencyPercent)
+        assertEquals(85, settings.frostedBlurPercent)
     }
 
     @Test
@@ -75,8 +75,8 @@ class AppearanceSettingsTest {
 
         assertEquals(BrowserAppearanceMode.System, BrowserAppearanceMode.fromStableId("unknown"))
         assertEquals(BrowserColorPalette.Dynamic, BrowserColorPalette.fromStableId("unknown"))
-        assertEquals(BrowserSurfaceStyle.Clear, BrowserSurfaceStyle.fromStableId("unknown"))
-        assertEquals(BrowserShapeStyle.Rounded, BrowserShapeStyle.fromStableId("unknown"))
+        assertEquals(BrowserSurfaceStyle.Frosted, BrowserSurfaceStyle.fromStableId("unknown"))
+        assertEquals(BrowserShapeStyle.ExtraRounded, BrowserShapeStyle.fromStableId("unknown"))
         assertEquals(
             BrowserAddressBarStyle.Classic,
             BrowserAddressBarStyle.fromStableId("unknown"),

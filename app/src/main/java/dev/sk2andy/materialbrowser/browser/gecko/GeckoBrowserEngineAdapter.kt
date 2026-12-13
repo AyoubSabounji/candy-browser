@@ -688,13 +688,7 @@ internal class GeckoBrowserEngineSessionAdapter(
 
     @UiThread
     override fun setNavigationRequestListener(listener: GeckoNavigationRequestListener?) {
-        session.setNavigationRequestListener(if (closed) null else GeckoNavigationRequestListener { request ->
-            if (dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(request.url)) {
-                GeckoNavigationRequestDecision.Deny
-            } else {
-                listener?.onNavigationRequest(request) ?: GeckoNavigationRequestDecision.Allow
-            }
-        })
+        session.setNavigationRequestListener(if (closed) null else listener)
     }
 
     @UiThread
@@ -964,28 +958,16 @@ internal class GeckoBrowserEngineSessionAdapter(
         !closed && session.loadExtensionUrl(url)
 
     private fun load(address: String) {
-        if (dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(address)) {
-            reportInvalidAddress()
-            return
-        }
         if (session.loadUrl(address)) return
         reportInvalidAddress()
     }
 
     private fun replaceHistory(address: String) {
-        if (dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(address)) {
-            reportInvalidAddress()
-            return
-        }
         if (session.replaceHistoryUrl(address)) return
         reportInvalidAddress()
     }
 
     private fun retryFailedPage(address: String) {
-        if (dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(address)) {
-            reportInvalidAddress()
-            return
-        }
         if (session.retryFailedPage(address)) return
         reportInvalidAddress()
     }

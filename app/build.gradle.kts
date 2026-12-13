@@ -486,7 +486,7 @@ val generateGeckoFormDraftAsset by tasks.registering(Copy::class) {
 }
 
 val generateGeckoPrivacyRuleAssets by tasks.registering(Sync::class) {
-    val ruleAssets = listOf("candy_default_rules.txt")
+    val ruleAssets = listOf("candy_default_rules.txt", "focus_domains.js", "focus_hosts_LICENSE.txt")
     from(ruleAssets.map { fileName -> layout.projectDirectory.file("src/main/assets/$fileName") })
     into(layout.buildDirectory.dir("generated/geckoPrivacy/assets/candy_privacy/rules"))
     duplicatesStrategy = DuplicatesStrategy.FAIL

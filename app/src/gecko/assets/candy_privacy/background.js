@@ -774,12 +774,25 @@ function observeMainFrameRequest(details, policy, token) {
 }
 
 browser.webRequest.onBeforeRequest.addListener((details) => {
-  // Focus rules apply before any configurable session privacy policy.
-  const focusDomains = ["youtube.com","youtu.be","youtube-nocookie.com","googlevideo.com","ytimg.com","facebook.com","fb.com","fb.watch","facebook.net","fbcdn.net","tradingview.com","chess.com"];
+  // Packaged focus policy applies even to requests without a tab or configured privacy policy.
   try {
-    const host = new URL(details.url).hostname.toLowerCase().replace(/\.+$/, "");
-    if (focusDomains.some(domain => host === domain || host.endsWith("." + domain))) return { cancel: true };
-  } catch (_) { /* Existing policy handles invalid URLs. */ }
+    const url = new URL(details.url);
+    let host = url.hostname.toLowerCase().replace(/\.+$/, "");
+    for (let candidate = host; candidate; ) {
+      if (FOCUS_BLOCKED_DOMAINS.has(candidate)) return { cancel: true };
+      const dot = candidate.indexOf(".");
+      candidate = dot < 0 ? "" : candidate.slice(dot + 1);
+    }
+    if (/(^|\.)google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(host)
+        && (["/search", "/images", "/webhp", "/imghp"].includes(url.pathname) || (url.pathname === "/" && url.searchParams.has("q")))) {
+      const values = [...url.searchParams.entries()].filter(([key]) => key.toLowerCase() === "safe");
+      if (values.length !== 1 || values[0][0] !== "safe" || values[0][1] !== "active") {
+        for (const [key] of values) url.searchParams.delete(key);
+        url.searchParams.set("safe", "active");
+        return { redirectUrl: url.toString() };
+      }
+    }
+  } catch (_) { /* Non-web or malformed request; existing privacy policy handles it. */ }
   // Service Worker requests have no tab. Never borrow a session's privacy policy.
   if (details.tabId === -1) return {};
   const token = tokenByTab.get(details.tabId);

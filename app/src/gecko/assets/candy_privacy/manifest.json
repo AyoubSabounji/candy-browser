@@ -1,14 +1,14 @@
 {
   "manifest_version": 2,
   "name": "Candy Privacy Host",
-  "version": "1.5.75.1",
+  "version": "1.5.75.2",
   "browser_specific_settings": {
     "gecko": {
       "id": "candy-privacy-host@sk2andy.dev"
     }
   },
   "background": {
-    "scripts": ["rules.js", "privacy_signals.js", "animation_policy.js", "background.js"]
+    "scripts": ["rules/focus_domains.js", "rules.js", "privacy_signals.js", "animation_policy.js", "background.js"]
   },
   "content_scripts": [
     {

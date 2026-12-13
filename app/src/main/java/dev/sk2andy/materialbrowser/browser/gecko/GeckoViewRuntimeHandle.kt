@@ -1234,6 +1234,9 @@ private class GeckoViewBrowserSession(
                 error: WebRequestError,
             ): GeckoResult<String>? {
                 if (privacyHost.isBootstrapNavigation(session, uri)) return null
+                if (uri != null && dev.sk2andy.materialbrowser.browser.FocusSitePolicy.isBlocked(context, uri)) {
+                    return GeckoResult.fromValue(dev.sk2andy.materialbrowser.browser.FocusSitePolicy.pageUri(context))
+                }
                 invalidateDomProbe()
                 httpsOnlyRetryUrl = if (error.code == WebRequestError.ERROR_HTTPS_ONLY) {
                     BrowserUriPolicy.normalizeHttpUrl(uri)?.let { url ->
@@ -1268,6 +1271,13 @@ private class GeckoViewBrowserSession(
                 session: GeckoSession,
                 request: GeckoSession.NavigationDelegate.LoadRequest,
             ): GeckoResult<AllowOrDeny> {
+                val focusPage = dev.sk2andy.materialbrowser.browser.FocusSitePolicy.pageUri(context)
+                if (request.uri == focusPage) return GeckoResult.allow()
+                val focusTarget = dev.sk2andy.materialbrowser.browser.FocusSitePolicy.navigationUrl(context, request.uri)
+                if (focusTarget != request.uri) {
+                    mainHandler.post { if (!closed) loadValidatedUrl(focusTarget) }
+                    return GeckoResult.deny()
+                }
                 if (
                     privacyHost.isTrustedBootstrapNavigation(
                         session = session,
@@ -3303,12 +3313,14 @@ private class GeckoViewBrowserSession(
         val safeUrl = BrowserUriPolicy.normalizeHttpUrl(url)
             ?: GeckoInternalPageRules.normalizeUrl(url)
             ?: return false
-        return loadValidatedUrl(safeUrl)
+        return loadValidatedUrl(dev.sk2andy.materialbrowser.browser.FocusSitePolicy.navigationUrl(context, safeUrl))
     }
 
     override fun replaceHistoryUrl(url: String): Boolean {
         if (closed) return false
         val safeUrl = BrowserUriPolicy.normalizeHttpUrl(url) ?: return false
+        val focusTarget = dev.sk2andy.materialbrowser.browser.FocusSitePolicy.navigationUrl(context, safeUrl)
+        if (focusTarget != safeUrl) return loadValidatedUrl(focusTarget)
         pendingRestoredHttpsOnlyUrl = null
         invalidateCredentialPrompts(recreateHost = false)
         beginNavigation(safeUrl)
@@ -3332,6 +3344,8 @@ private class GeckoViewBrowserSession(
     override fun retryFailedPage(url: String): Boolean {
         if (closed) return false
         val safeUrl = BrowserUriPolicy.normalizeHttpUrl(url) ?: return false
+        val focusTarget = dev.sk2andy.materialbrowser.browser.FocusSitePolicy.navigationUrl(context, safeUrl)
+        if (focusTarget != safeUrl) return loadValidatedUrl(focusTarget)
         invalidateCredentialPrompts(recreateHost = false)
         retryTimedOutPrivacyBinding()
         privacyFailureDescription?.let { description ->

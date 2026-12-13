@@ -6,8 +6,8 @@ data class AppearanceSettings(
     val forceDarkWebsites: Boolean = false,
     val webContentFontSizePercent: Int = DEFAULT_WEB_CONTENT_FONT_SIZE_PERCENT,
     val colorPalette: BrowserColorPalette = BrowserColorPalette.Dynamic,
-    val surfaceStyle: BrowserSurfaceStyle = BrowserSurfaceStyle.Clear,
-    val shapeStyle: BrowserShapeStyle = BrowserShapeStyle.Rounded,
+    val surfaceStyle: BrowserSurfaceStyle = BrowserSurfaceStyle.Frosted,
+    val shapeStyle: BrowserShapeStyle = BrowserShapeStyle.ExtraRounded,
     val addressLoadStyle: BrowserAddressLoadStyle = BrowserAddressLoadStyle.Rainbow,
     val addressBarStyle: BrowserAddressBarStyle = BrowserAddressBarStyle.Classic,
     val addressBarColorPreset: BrowserAddressBarColorPreset = BrowserAddressBarColorPreset.Theme,
@@ -83,11 +83,11 @@ data class AppearanceSettings(
         const val MIN_WEB_CONTENT_FONT_SIZE_PERCENT = 50
         const val MAX_WEB_CONTENT_FONT_SIZE_PERCENT = 200
         const val WEB_CONTENT_FONT_SIZE_STEP_PERCENT = 5
-        const val DEFAULT_FROSTED_TRANSPARENCY_PERCENT = 40
-        const val DEFAULT_FROSTED_ADDRESS_BAR_TRANSPARENCY_PERCENT = 40
+        const val DEFAULT_FROSTED_TRANSPARENCY_PERCENT = 55
+        const val DEFAULT_FROSTED_ADDRESS_BAR_TRANSPARENCY_PERCENT = 55
         const val MIN_FROSTED_TRANSPARENCY_PERCENT = 0
         const val MAX_FROSTED_TRANSPARENCY_PERCENT = 80
-        const val DEFAULT_FROSTED_BLUR_PERCENT = 60
+        const val DEFAULT_FROSTED_BLUR_PERCENT = 85
         const val MIN_FROSTED_BLUR_PERCENT = 0
         const val MAX_FROSTED_BLUR_PERCENT = 100
     }
@@ -122,7 +122,7 @@ enum class BrowserSurfaceStyle(val stableId: String) {
 
     companion object {
         fun fromStableId(value: String?): BrowserSurfaceStyle =
-            entries.firstOrNull { it.stableId == value } ?: Clear
+            entries.firstOrNull { it.stableId == value } ?: Frosted
     }
 }
 
@@ -133,7 +133,7 @@ enum class BrowserShapeStyle(val stableId: String) {
 
     companion object {
         fun fromStableId(value: String?): BrowserShapeStyle =
-            entries.firstOrNull { it.stableId == value } ?: Rounded
+            entries.firstOrNull { it.stableId == value } ?: ExtraRounded
     }
 }
 
