@@ -29,6 +29,8 @@ import dev.sk2andy.materialbrowser.data.BrowserSessionStore
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
+private const val FOCUS_FEEDS_REMOVED = true
+
 object FeedWorkScheduler {
     const val PROFILE = "feeds.profile"
     const val DOWNLOADS = "feeds.downloads"
@@ -48,6 +50,7 @@ object FeedWorkScheduler {
 class FeedRefreshWorker(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
+        if (FOCUS_FEEDS_REMOVED) return Result.success()
         val profileId = inputData.getString(FeedWorkScheduler.PROFILE) ?: return Result.failure()
         if (AppDataTransferLock.isActive(applicationContext)) return Result.retry()
         val profile =

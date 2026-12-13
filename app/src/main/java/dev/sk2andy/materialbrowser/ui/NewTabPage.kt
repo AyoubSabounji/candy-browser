@@ -107,7 +107,8 @@ internal fun NewTabPage(
     var imageRevision by remember(profileId) { mutableStateOf(0) }
     val imageUrls = if (incognito || !interactive) emptyList() else (favorites + mostVisited).map { it.url }.distinct()
     val customIcons by produceState<Map<String, Bitmap>>(emptyMap(), profileId, imageUrls, imageRevision) {
-        value = withContext(Dispatchers.IO) { FocusHomeIcons.read(context, profileId, imageUrls) }
+        value = emptyMap()
+        if (imageUrls.isNotEmpty()) value = withContext(Dispatchers.IO) { FocusHomeIcons.read(context, profileId, imageUrls) }
     }
     val showVisited = interactive && homeMode == 1
     val hideSites = interactive && homeMode == 2
