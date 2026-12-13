@@ -324,10 +324,11 @@ private fun ExternalLinkPreviewViewport(
 ) {
     val isContentReady = controller.externalLinkPreviewState?.isContentReady == true
     val browserContentBlurEnabled = browserContentBackdropCaptureEnabled() &&
-        BrowserBackdropBlurRules.mode(
+        (BrowserBackdropBlurRules.mode(
             engineKind = controller.browserEngineKind,
             sdkInt = Build.VERSION.SDK_INT,
-        ) == BrowserBackdropBlurMode.ViewHierarchyCapture
+        ) == BrowserBackdropBlurMode.ViewHierarchyCapture ||
+            (controller.usesGeckoEngine && Build.VERSION.SDK_INT >= 33))
     val density = LocalDensity.current
     val geometry = StatusBarStaticOverlayRules.geometry(
         statusBarHeightPx = WindowInsets.statusBars.getTop(density),
@@ -825,10 +826,11 @@ private fun ActiveBrowserEngineView(
         }
     }
     val browserContentBlurEnabled = browserContentBackdropCaptureEnabled() &&
-        BrowserBackdropBlurRules.mode(
+        (BrowserBackdropBlurRules.mode(
             engineKind = controller.browserEngineKind,
             sdkInt = Build.VERSION.SDK_INT,
-        ) == BrowserBackdropBlurMode.ViewHierarchyCapture
+        ) == BrowserBackdropBlurMode.ViewHierarchyCapture ||
+            (controller.usesGeckoEngine && Build.VERSION.SDK_INT >= 33))
     val density = LocalDensity.current
     val statusBarGeometry = StatusBarStaticOverlayRules.geometry(
         statusBarHeightPx = WindowInsets.statusBars.getTop(density),
@@ -860,7 +862,10 @@ private fun ActiveBrowserEngineView(
                 }
             },
             update = { hostView ->
-                hostView.blurTarget?.let(currentOnBlurTargetAttached)
+                hostView.blurTarget?.let { target ->
+                    if (visible && !contentObscured) currentOnBlurTargetAttached(target)
+                    else currentOnBlurTargetReleased(target)
+                }
                 hostView.alpha = if (visible) 1f else 0f
                 hostView.visibility = if (contentObscured) View.INVISIBLE else View.VISIBLE
                 hostView.importantForAccessibility = if (contentObscured) {

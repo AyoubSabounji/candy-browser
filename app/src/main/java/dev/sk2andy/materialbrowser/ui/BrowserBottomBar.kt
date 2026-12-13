@@ -432,6 +432,7 @@ internal fun BrowserBottomBar(
         val backdropBlurRegion = barBoundsInWindow
             ?.takeIf {
                 tab.url != BLANK_URL &&
+                    !blurSourceVisible &&
                     backdropBlurRegionEnabled &&
                     !showingTabOverview &&
                     !menuSheetVisible &&

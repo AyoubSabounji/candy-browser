@@ -65,7 +65,7 @@ jobs:
       - name: Assemble optimized arm64 APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --max-workers=2 -Pcandy.releaseAbi=arm64-v8a -Pcandy.compressNativeLibs=true -Pcandy.localReleaseApplicationIdSuffix=.focus "-Pcandy.localReleaseAppLabel=Candy Browser" -Pcandy.focusStableSigning="$FOCUS_STABLE_SIGNING" -Pcandy.versionName=4.0 -Pcandy.versionCode="$GITHUB_RUN_NUMBER" assembleFullLocalRelease
+          ./gradlew --no-daemon --max-workers=2 -Pcandy.releaseAbi=arm64-v8a -Pcandy.compressNativeLibs=true -Pcandy.localReleaseApplicationIdSuffix=.focus "-Pcandy.localReleaseAppLabel=Candy Browser" -Pcandy.focusStableSigning="$FOCUS_STABLE_SIGNING" -Pcandy.versionName=5.0 -Pcandy.versionCode="$GITHUB_RUN_NUMBER" assembleFullLocalRelease
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -101,5 +101,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk="$(find app/build/outputs/apk/full/localRelease -name '*.apk' -print -quit)"
-          cp "$apk" CandyFocus-v4.0-arm64-v8a-release.apk
-          gh release create v4.0 CandyFocus-v4.0-arm64-v8a-release.apk --target "$GITHUB_SHA" --title "Candy Focus 4.0" --notes-file release-notes/4.0.md
+          cp "$apk" CandyFocus-v5.0-arm64-v8a-release.apk
+          gh release create v5.0 CandyFocus-v5.0-arm64-v8a-release.apk --target "$GITHUB_SHA" --title "Candy Focus 5.0" --notes-file release-notes/5.0.md

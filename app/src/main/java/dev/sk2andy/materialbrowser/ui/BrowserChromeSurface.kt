@@ -60,6 +60,22 @@ private class BrowserChromeBlurView(context: Context) : BlurView(context) {
     private var appliedCornerRadius = 0f
     private var appliedOverlayColor: Int? = null
     private var opticsEnabled = false
+    private var optics: FocusGlassOptics? = null
+    private var surfaceBackdrop: FocusSurfaceBackdrop? = null
+    private var touchX = 0f
+    private var touchY = 0f
+    private var touchPressed = false
+
+    fun bindFocusBackdrop(target: BlurTarget) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            surfaceBackdrop = FocusSurfaceBackdrop(this, target) { native ->
+                setBlurAutoUpdate(!native)
+                opticsWidth = 0
+                refreshOptics()
+            }
+            if (isAttachedToWindow) surfaceBackdrop?.start()
+        }
+    }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -68,15 +84,26 @@ private class BrowserChromeBlurView(context: Context) : BlurView(context) {
 
     private fun refreshOptics() {
         if (Build.VERSION.SDK_INT < 33 || width <= 0 || height <= 0) return
-        val enabled = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode != true
+        val enabled = surfaceBackdrop?.hasSurface != true && context.getSystemService(PowerManager::class.java)?.isPowerSaveMode != true
         if (width == opticsWidth && height == opticsHeight && opticsRadius == appliedCornerRadius && opticsEnabled == enabled) return
         opticsWidth = width
         opticsHeight = height
         opticsRadius = appliedCornerRadius
         opticsEnabled = enabled
-        if (enabled) runCatching { FocusGlassOptics.apply(this, width, height, appliedCornerRadius) }
-            .onFailure { setRenderEffect(null) }
-        else setRenderEffect(null)
+        optics = if (enabled) runCatching {
+            FocusGlassOptics(width, height, appliedCornerRadius, resources.displayMetrics.density)
+        }.getOrNull() else null
+        updateOpticalTouch()
+    }
+
+    private fun updateOpticalTouch() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val current = optics
+        if (current == null) setRenderEffect(null) else runCatching {
+            current.setTouch(touchX, touchY, touchPressed)
+            setRenderEffect(current.renderEffect())
+        }.onFailure { setRenderEffect(null) }
+        invalidate()
     }
     // The library listener updates geometry before drawing; this marker observes the same phase,
     // not the duration of its private listener. Controller snapshot/effect work is in draw below.
@@ -87,6 +114,7 @@ private class BrowserChromeBlurView(context: Context) : BlurView(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        if (Build.VERSION.SDK_INT >= 33) surfaceBackdrop?.start()
         if (BuildConfig.ENABLE_PERFORMANCE_DIAGNOSTICS) {
             viewTreeObserver.addOnPreDrawListener(tracePreDraw)
         }
@@ -94,6 +122,7 @@ private class BrowserChromeBlurView(context: Context) : BlurView(context) {
     }
 
     override fun onDetachedFromWindow() {
+        if (Build.VERSION.SDK_INT >= 33) surfaceBackdrop?.stop()
         if (BuildConfig.ENABLE_PERFORMANCE_DIAGNOSTICS) {
             viewTreeObserver.removeOnPreDrawListener(tracePreDraw)
         }
@@ -102,6 +131,10 @@ private class BrowserChromeBlurView(context: Context) : BlurView(context) {
     }
 
     override fun draw(canvas: Canvas) {
+        if (Build.VERSION.SDK_INT >= 33 && surfaceBackdrop?.hasSurface == true) {
+            surfaceBackdrop?.draw(canvas, appliedCornerRadius, appliedOverlayColor ?: 0, touchX, touchY, touchPressed)
+            return
+        }
         BrowserPerformanceTrace.section(BrowserPerformanceTrace.Phase.BlurDraw) {
             val phase = if (canvas.isHardwareAccelerated) {
                 BrowserPerformanceTrace.Phase.BlurHardwareDraw
@@ -123,6 +156,9 @@ private class BrowserChromeBlurView(context: Context) : BlurView(context) {
     }
 
     fun releaseBackdrop() {
+        if (Build.VERSION.SDK_INT >= 33) surfaceBackdrop?.stop()
+        surfaceBackdrop = null
+        optics = null
         setRenderEffect(null)
         traceBlurEnabled = false
         reportState()
@@ -138,7 +174,7 @@ private class BrowserChromeBlurView(context: Context) : BlurView(context) {
         )
     }
 
-    fun updateAppearance(blurRadiusPx: Float, cornerRadiusPx: Float, overlayColor: Int) {
+    fun updateAppearance(blurRadiusPx: Float, cornerRadiusPx: Float, overlayColor: Int, reflection: Offset) {
         BrowserPerformanceTrace.section(BrowserPerformanceTrace.Phase.BlurConfigure) {
             (background as? GradientDrawable)?.let { drawable ->
                 if (drawable.cornerRadius != cornerRadiusPx) drawable.cornerRadius = cornerRadiusPx
@@ -152,7 +188,13 @@ private class BrowserChromeBlurView(context: Context) : BlurView(context) {
                 appliedOverlayColor = overlayColor
             }
             appliedCornerRadius = cornerRadiusPx
+            val pressed = reflection != Offset.Unspecified && reflection.x.isFinite() && reflection.y.isFinite()
+            val x = if (pressed) reflection.x else 0f
+            val y = if (pressed) reflection.y else 0f
+            val changed = x != touchX || y != touchY || pressed != touchPressed
+            touchX = x; touchY = y; touchPressed = pressed
             refreshOptics()
+            if (changed) updateOpticalTouch()
         }
     }
 }
@@ -189,9 +231,9 @@ internal object AndroidCandyChromeSurfaceRenderer : CandyChromeSurfaceRenderer {
                 }
             }
         } else Modifier
-        val edgeLight = Color.White.copy(alpha = if (darkGlass) 0.36f else 0.78f)
-        val edgeShade = Color.Black.copy(alpha = if (darkGlass) 0.34f else 0.15f)
-        val adaptiveColor = if (isGlass && drawsBackdropBlur) containerColor.copy(alpha = containerColor.alpha.coerceIn(if (darkGlass) 0.30f else 0.22f, 0.76f)) else containerColor
+        val edgeLight = Color.White.copy(alpha = if (darkGlass) 0.22f else 0.48f)
+        val edgeShade = Color.Black.copy(alpha = if (darkGlass) 0.22f else 0.10f)
+        val adaptiveColor = if (isGlass && drawsBackdropBlur) containerColor.copy(alpha = (containerColor.alpha * 0.62f).coerceIn(if (darkGlass) 0.23f else 0.16f, 0.62f)) else containerColor
         Surface(
             modifier = modifier,
             shape = shape,
@@ -221,13 +263,15 @@ internal object AndroidCandyChromeSurfaceRenderer : CandyChromeSurfaceRenderer {
                                     ) {
                                         setupWith(blurTarget, 1f, true)
                                     }
+                                    bindFocusBackdrop(blurTarget)
                                 }
                             },
                             update = { blurView ->
                                 blurView.updateAppearance(
-                                    blurRadiusPx = tokens.blurRadiusPx,
+                                    blurRadiusPx = (tokens.blurRadiusPx * 0.28f).coerceAtLeast(1f),
                                     cornerRadiusPx = blurCornerRadiusPx,
                                     overlayColor = adaptiveColor.toArgb(),
+                                    reflection = reflection.value,
                                 )
                             },
                             onRelease = { blurView ->
@@ -248,13 +292,13 @@ internal object AndroidCandyChromeSurfaceRenderer : CandyChromeSurfaceRenderer {
                     Box(
                         modifier = Modifier.matchParentSize().clip(shape)
                             .background(Brush.verticalGradient(listOf(edgeLight.copy(alpha = 0.13f), Color.Transparent, edgeShade.copy(alpha = 0.07f))))
-                            .border(androidx.compose.ui.unit.Dp(0.8f), Brush.linearGradient(listOf(edgeLight, edgeLight.copy(alpha = 0.16f), edgeShade, edgeLight.copy(alpha = 0.42f))), shape)
+                            .border(androidx.compose.ui.unit.Dp(0.5f), Brush.linearGradient(listOf(edgeLight, edgeLight.copy(alpha = 0.16f), edgeShade, edgeLight.copy(alpha = 0.42f))), shape)
                             .drawWithContent {
                                 drawContent()
                                 val point = reflection.value
                                 if (point != Offset.Unspecified && point.x.isFinite() && point.y.isFinite() && size.minDimension > 0f) {
                                     val radius = size.minDimension * 1.35f
-                                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = if (darkGlass) 0.20f else 0.34f), Color.Transparent), center = point, radius = radius), radius = radius, center = point)
+                                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = if (darkGlass) 0.08f else 0.12f), Color.Transparent), center = point, radius = radius), radius = radius, center = point)
                                 }
                             },
                     )

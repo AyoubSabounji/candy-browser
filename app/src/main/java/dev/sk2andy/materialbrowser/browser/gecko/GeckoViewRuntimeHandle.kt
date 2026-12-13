@@ -24,6 +24,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import dev.sk2andy.materialbrowser.BuildConfig
 import dev.sk2andy.materialbrowser.R
+import dev.sk2andy.materialbrowser.ui.FocusGlassFrameSignals
 import dev.sk2andy.materialbrowser.browser.BrowserPerformanceTrace
 import dev.sk2andy.materialbrowser.browser.BrowserBackdropBlurRegion
 import dev.sk2andy.materialbrowser.browser.BrowserBackdropBlurRules
@@ -1463,6 +1464,7 @@ private class GeckoViewBrowserSession(
         session.scrollDelegate = object : GeckoSession.ScrollDelegate {
             override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) {
                 BrowserPerformanceTrace.section(BrowserPerformanceTrace.Phase.GeckoScroll) {
+                    boundView?.notifyGlassFrame()
                     scrollListener?.onScrollChanged(BrowserEngineScrollEvent(scrollYPx = scrollY))
                 }
             }
@@ -4053,6 +4055,7 @@ internal class CandyGeckoView(
 
     init {
         addEngineView(engineView)
+        engineView.findSurfaceView()?.let(FocusGlassFrameSignals::register)
         resumeCover = GeckoResumeCover(
             host = engineView,
             surface = requireNotNull(engineView.findSurfaceView()),
@@ -4066,15 +4069,25 @@ internal class CandyGeckoView(
         onSurfaceDestroyed: () -> Unit,
     ) {
         resumeCover.isContentPresented = isContentPresented
-        resumeCover.onSurfaceCreated = onSurfaceCreated
-        resumeCover.onSurfaceDestroyed = onSurfaceDestroyed
+        resumeCover.onSurfaceCreated = { notifyGlassFrame(false); onSurfaceCreated() }
+        resumeCover.onSurfaceDestroyed = { notifyGlassFrame(false); onSurfaceDestroyed() }
     }
 
-    fun onContentPresented() = resumeCover.onContentPresented()
-
-    fun onPaintStatusReset() = resumeCover.onPaintStatusReset()
-
-    fun onNavigationStarted() = resumeCover.onNavigationStarted()
+    fun notifyGlassFrame(ready: Boolean? = null) {
+        engineView.findSurfaceView()?.let { FocusGlassFrameSignals.publish(it, ready) }
+    }
+    fun onContentPresented() {
+        resumeCover.onContentPresented()
+        notifyGlassFrame(true)
+    }
+    fun onPaintStatusReset() {
+        notifyGlassFrame(false)
+        resumeCover.onPaintStatusReset()
+    }
+    fun onNavigationStarted() {
+        notifyGlassFrame(false)
+        resumeCover.onNavigationStarted()
+    }
 
     fun trimUiMemory() = resumeCover.trimMemory()
 
@@ -4116,6 +4129,7 @@ internal class CandyGeckoView(
     }
 
     fun releaseSession(): GeckoSession? {
+        notifyGlassFrame(false)
         resumeCover.release()
         engineView.cancelActiveTouch()
         return engineView.releaseSession()
